@@ -49,12 +49,20 @@ def parse_response(history, response):
 
             try:
                 function_response = fuction_to_call(**function_args)
-                history.append({
-                    "role": "function",
-                    "name": function_name,
-                    "content": json.dumps(function_response)
-                })
-                return CONTINUE
+                if isinstance(function_response, tuple):
+                    function_response, should_parse = function_response
+                else:
+                    should_parse = True
+
+                if should_parse:
+                    history.append({
+                        "role": "function",
+                        "name": function_name,
+                        "content": json.dumps(function_response)
+                    })
+                    return CONTINUE
+                else:
+                    return function_response
                 # print("messages: ",messages)
                 # second_response = openai.ChatCompletion.create(
                 #     model = 'gpt-3.5-turbo-0613',
