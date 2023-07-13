@@ -39,7 +39,7 @@ def get_func_response(messages,response):
         args = []
         for i in function_args:
             args.append(function_args.get(i))
-        # print("function_args: ",function_args)
+        print(f"{function_name}: ",function_args)
 
         function_response, flag = fuction_to_call(*args)
         # print("function_response: ",function_response)

@@ -6,6 +6,15 @@ import api_request
 GENESIS_DATA_PREFIX = "/genesis/data"
 GENESIS_QUERY_PREFIX ="/genesis/query"
 
+SENSOR_TYPE = {
+                    "type": "string","enum": ["Temperature","Humidity","Door"],
+                    "description": "sensor_type is a metric type of the sensor",
+                }
+UNIT_NAME = {
+                    "type": "string",
+                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
+                }
+
 genesis = [    
     {
         "name": "get_chart_data",
@@ -13,14 +22,8 @@ genesis = [
         "parameters": {
             "type": "object",
             "properties": {
-                "sensor_type": {
-                    "type": "string","enum": ["Temperature","Humidity","Door"],
-                    "description": "sensor_type is a metric type of the sensor",
-                },
-                "unit_name": {
-                    "type": "string",
-                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
-                },
+                "sensor_type":SENSOR_TYPE,
+                "unit_name": UNIT_NAME,
                 "agg_range":{
                     "type": "string", "enum": ["15","30","1 day"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation"
@@ -44,14 +47,8 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "sensor_type": {
-                    "type": "string","enum": ["Temperature","Humidity","Door"],
-                    "description": "sensor_type is a metric type of the sensor",
-                },
-                "unit_name": {
-                    "type": "string",
-                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
-                },
+                "sensor_type": SENSOR_TYPE,
+                "unit_name": UNIT_NAME,
                 "agg_range":{
                     "type": "string", "enum": ["15","30","1 day"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation"
@@ -75,16 +72,8 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "sensor_type": {
-                    "type": "string","enum": ["Temperature","Humidity","Door"],
-                    "description": "sensor_type is a metric type of the sensor",
-                },
-                "unit_name": {
-                    "type": "string",
-                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
-                },
-
-
+                "sensor_type": SENSOR_TYPE,
+                "unit_name": UNIT_NAME,
                 "method":{
                     "type": "string", "enum": ["Max","Min","AVG"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation"
@@ -108,15 +97,8 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "sensor_type": {
-                    "type": "string","enum": ["Temperature","Humidity","Door"],
-                    "description": "sensor_type is a metric type of the sensor",
-                },
-                "unit_name": {
-                    "type": "string",
-                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
-                },
-
+                "sensor_type": SENSOR_TYPE,
+                "unit_name": UNIT_NAME,
             },
                 "required": ["sensor_type","unit_name"],
             },
@@ -141,21 +123,14 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "sensor_type": {
-                    "type": "string","enum": ["Temperature","Humidity","Door"],
-                    "description": "sensor_type is a metric type of the sensor",
-                },
-                "unit_name": {
-                    "type": "string",
-                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
-                },
-
+                "sensor_type": SENSOR_TYPE,
+                "unit_name": UNIT_NAME,
             },
                 "required": ["sensor_type","unit_name"],
             },
         },
     
-            ]
+        ]
 
 def get_sensor_id(sensor_type: str, location: str):
     para = {
