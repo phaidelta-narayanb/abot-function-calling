@@ -21,7 +21,7 @@ def get_response(messages, functions):
 
 def get_func_response(messages,response):
     response_message = response["choices"][0]["message"]
-    print("response_message",response_message)
+    # print("response_message",response_message)
 
     if response_message.get("function_call"):
         available_functions = {
@@ -39,12 +39,10 @@ def get_func_response(messages,response):
         args = []
         for i in function_args:
             args.append(function_args.get(i))
-        print("function_args: ",function_args)
-        print(f"{fuction_to_call}({args})")
-
+        # print("function_args: ",function_args)
 
         function_response, flag = fuction_to_call(*args)
-        print("function_response: ",function_response)
+        # print("function_response: ",function_response)
         # messages.append(response_message)
         if flag:
             messages.append(

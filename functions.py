@@ -161,7 +161,6 @@ def get_chart_data(sensor_id : int, agg_range : str = 15, time_from : str =None,
         "timestamp_to":time_to
     }
     response = api_request.get_api_response(url=GENESIS_DATA_PREFIX+'/report',params=para)
-    print("response : ", response)
     return f" url for report : {response['interactive_report_route']}",False
 
 
