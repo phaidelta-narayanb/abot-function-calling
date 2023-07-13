@@ -1,11 +1,13 @@
+
 import logic
 
 
-while True:
-    text_input = input("User : ")
-    if text_input.strip().lower() == 'exit': 
-        break
-    else:
+if __name__ == "__main__":
+    while True:
+        text_input = input("User: ").strip()
+        if text_input.lower() == "exit":
+            break
+        if len(text_input) == 0:
+            continue
+
         print("ABOT:", logic.main(text_input))
-
-

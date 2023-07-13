@@ -63,10 +63,20 @@ def get_func_response(messages,response):
     else:
         return response
 
-def main(text):
-    messages = [{'role':'user','content':f"current time is {datetime.now()} : {text}"}]
-    response = get_response(messages, functions.genesis)
-    messages = get_func_response(messages, response)
 
+def call_openai_completion(history):
+    response = get_response(history, functions.genesis)
+    messages = get_func_response(history, response)
     return messages
 
+def execute_prompt(history, prompt):
+    history.append({"role": "user", "content": prompt})
+    return call_openai_completion(history)
+
+
+history = []
+
+def main(text):
+    prompt = f"current time is {datetime.now().isoformat()}; {text}"
+    response = execute_prompt(history, prompt)
+    return response
