@@ -12,6 +12,15 @@ openai.api_key = os.getenv('OPENAI_API_KEY')
 
 CONTINUE = object()
 
+available_functions = {
+    "get_chart_data": functions.get_chart_data,
+    "save_report_pdf": functions.save_report_pdf,
+    "get_summary_of_data": functions.get_summary_of_data,
+    "get_sensor_status": functions.get_sensor_status,
+    "get_sensor_id" : functions.get_sensor_id,
+    "get_unit_status": functions.get_unit_status
+}  
+
 
 def determine_function_to_call(messages, functions):
     response = openai.ChatCompletion.create(
@@ -22,67 +31,74 @@ def determine_function_to_call(messages, functions):
     )
     return response
 
-def get_func_response(messages,response):
-    response_message = response["choices"][0]["message"]
-    # print("response_message",response_message)
 
-    if response_message.get("function_call"):
-        available_functions = {
-            "get_chart_data": functions.get_chart_data,
-            "save_report_pdf": functions.save_report_pdf,
-            "get_summary_of_data": functions.get_summary_of_data,
-            "get_sensor_status": functions.get_sensor_status,
-            "get_sensor_id" : functions.get_sensor_id,
-            "get_unit_status": functions.get_unit_status
+def parse_response(history, response):
+    message_choice = response["choices"][0]
+    message = message_choice['message']
+    # print("response_message", message_choice)
+    history.append(message)
 
-        }  
-        function_name = response_message["function_call"]["name"]
-        fuction_to_call = available_functions[function_name]
-        function_args = json.loads(response_message["function_call"]["arguments"])
-        args = []
-        for i in function_args:
-            args.append(function_args.get(i))
-        # print("function_args: ",function_args)
+    if message['role'] == 'assistant':
+        if message.get("function_call"):
+            function_name = message["function_call"]["name"]
+            fuction_to_call = available_functions[function_name]
+            function_args = json.loads(message["function_call"]["arguments"])
+            args = []
+            for i in function_args:
+                args.append(function_args.get(i))
+            # print("function_args: ",function_args)
 
-        function_response, flag = fuction_to_call(*args)
-        # print("function_response: ",function_response)
-        # messages.append(response_message)
-        if flag:
-            messages.append(
-                    {
-                        "role": "function",
-                        "name": function_name,
-                        "content": function_response,
-                    }
-                )
-            # print("messages: ",messages)
-            second_response = openai.ChatCompletion.create(
-                model = 'gpt-3.5-turbo-0613',
-                messages=messages,
-            )
-            return second_response['choices'][0]['message']['content']
-        else:
-            return function_response
-    else:
-        return response
+            # print("function_response: ",function_response)
+
+            try:
+                function_response = fuction_to_call(*args)
+                history.append({
+                    "role": "function",
+                    "name": function_name,
+                    "content": json.dumps(function_response)
+                })
+                return CONTINUE
+                # print("messages: ",messages)
+                # second_response = openai.ChatCompletion.create(
+                #     model = 'gpt-3.5-turbo-0613',
+                #     messages=history,
+                # )
+                # return second_response['choices'][0]['message']['content']
+            except KeyError:
+                return f"Error: No such function {function_name}"
+
+        if message['content'] is not None:
+            # Simple reply from the AI
+            return dict(text=message['content'])
+
+    return response
 
 
 def call_openai_completion(history):
     response = determine_function_to_call(history, functions.genesis)
-    return get_func_response(history, response)
+    return parse_response(history, response)
 
 def execute_prompt(history, prompt):
     history.append({"role": "user", "content": prompt})
     return call_openai_completion(history)
 
 
-history = []
+class LimitedList(list):
+    def __init__(self, *args, maxlen: int = 100, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.maxlen = maxlen
+    def append(self, *args, **kwargs):
+        super().append(*args, **kwargs)
+        if len(self) > self.maxlen:
+            self.pop(0)
+
+message_history = LimitedList(10)
 
 def main(text):
     prompt = f"current time is {datetime.now().isoformat()}; {text}"
-    response = execute_prompt(history, prompt)
+    response = execute_prompt(message_history, prompt)
     for iteration in range(10):
         if response is not CONTINUE:
             return response
-        response = call_openai_completion(history)
+        response = call_openai_completion(message_history)
     return response
