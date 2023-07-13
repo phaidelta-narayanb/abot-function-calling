@@ -13,9 +13,13 @@ genesis = [
         "parameters": {
             "type": "object",
             "properties": {
-                "sensor_id": {
+                "sensor_type": {
+                    "type": "string","enum": ["Temperature","Humidity","Door"],
+                    "description": "sensor_type is a metric type of the sensor",
+                },
+                "unit_name": {
                     "type": "string",
-                    "description": "sensor_id or metric id is a id given for each sensor",
+                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
                 },
                 "agg_range":{
                     "type": "string", "enum": ["15","30","1 day"],
@@ -31,7 +35,7 @@ genesis = [
 
                 }
             },
-            "required": ["sensor_id"],
+            "required": ["sensor_type","unit_name"],
         },
         },
     {
@@ -40,9 +44,13 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "sensor_id": {
+                "sensor_type": {
+                    "type": "string","enum": ["Temperature","Humidity","Door"],
+                    "description": "sensor_type is a metric type of the sensor",
+                },
+                "unit_name": {
                     "type": "string",
-                    "description": "sensor_id or metric id is a id given for each sensor",
+                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
                 },
                 "agg_range":{
                     "type": "string", "enum": ["15","30","1 day"],
@@ -58,7 +66,7 @@ genesis = [
 
                 }
             },
-                "required": ["sensor_id"],
+                "required": ["sensor_type","unit_name"],
             },
         },
     {
@@ -67,10 +75,16 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "sensor_id": {
-                    "type": "string",
-                    "description": "sensor_id or metric id is a id given for each sensor",
+                "sensor_type": {
+                    "type": "string","enum": ["Temperature","Humidity","Door"],
+                    "description": "sensor_type is a metric type of the sensor",
                 },
+                "unit_name": {
+                    "type": "string",
+                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
+                },
+
+
                 "method":{
                     "type": "string", "enum": ["Max","Min","AVG"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation"
@@ -85,7 +99,7 @@ genesis = [
 
                 }
             },
-                "required": ["sensor_id"],
+                "required": ["sensor_type","unit_name"],
             },
         },
         {
@@ -94,12 +108,17 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "sensor_id": {
-                    "type": "string",
-                    "description": "sensor_id or metric id is a id given for each sensor",
+                "sensor_type": {
+                    "type": "string","enum": ["Temperature","Humidity","Door"],
+                    "description": "sensor_type is a metric type of the sensor",
                 },
+                "unit_name": {
+                    "type": "string",
+                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
+                },
+
             },
-                "required": ["sensor_id"],
+                "required": ["sensor_type","unit_name"],
             },
         },
         {
@@ -139,7 +158,6 @@ genesis = [
             ]
 
 def get_sensor_id(sensor_type: str, location: str):
-    print(f"for {sensor_type} sensor in location {location} unit id is 0")
     para = {
          "sensor_type":sensor_type,
          "location": location
@@ -151,38 +169,50 @@ def get_sensor_id(sensor_type: str, location: str):
     except TypeError:
          return "Sensor not found",False
 
-def get_chart_data(sensor_id : int, agg_range : str = 15, time_from : str =None, time_to : str =None):
+def get_chart_data(sensor_type: str, location: str, agg_range : str = 15, time_from : str =None, time_to : str =None):
     # print(f"getting report for sensor_id : {sensor_id} for time duration of {time_from} to {time_to} agg at {agg_range}")
-    if sensor_id is None:
-         sensor_id = get_sensor_id('temperature', 'unit b')
-    para = {
-        "sensor_id":sensor_id,
-        "timestamp_from":time_from,
-        "timestamp_to":time_to
-    }
-    response = api_request.get_api_response(url=GENESIS_DATA_PREFIX+'/report',params=para)
-    return f" url for report : {response['interactive_report_route']}",False
+    sensor_id , flag = get_sensor_id(sensor_type, location)
+    if flag:
+        para = {
+            "sensor_id":sensor_id,
+            "timestamp_from":time_from,
+            "timestamp_to":time_to
+        }
+        response = api_request.get_api_response(url=GENESIS_DATA_PREFIX+'/report',params=para)
+        return f" url for report : {response['interactive_report_route']}",False
+    else:
+        return sensor_id
 
+def save_report_pdf(sensor_type: str, location: str, agg_range : str = 15, time_from=None, time_to=None):
+    sensor_id , flag = get_sensor_id(sensor_type, location)
+    if flag:    
+        return f"downloading pdf report for sensor_id : {sensor_id} for time duration of {time_from} to {time_to} agg at {agg_range}",False
+    else:
+        return sensor_id
+    
+def get_summary_of_data(sensor_type: str, location: str, method, time_from=None, time_to=None):
+    sensor_id , flag = get_sensor_id(sensor_type, location)
+    if flag:
+        para = {
+            "sensor_id":sensor_id,
+            "timestamp_from":time_from,
+            "timestamp_to":time_to
+        }
+        response = api_request.get_api_response(url=GENESIS_DATA_PREFIX+'/sensor',params=para)
+        return json.dumps({'data':response['data'][:10]}),True
+    else:
+        return sensor_id
 
-def save_report_pdf(sensor_id : int, agg_range : str = 15, time_from=None, time_to=None):
-    return f"downloading pdf report for sensor_id : {sensor_id} for time duration of {time_from} to {time_to} agg at {agg_range}",False
-
-def get_summary_of_data(sensor_id : int, method, time_from=None, time_to=None):
-    para = {
-        "sensor_id":sensor_id,
-        "timestamp_from":time_from,
-        "timestamp_to":time_to
-    }
-    response = api_request.get_api_response(url=GENESIS_DATA_PREFIX+'/sensor',params=para)
-    return json.dumps({'data':response['data'][:10]}),True
-
-def get_sensor_status(sensor_id : int):
-    para={
-        "sensor_id": sensor_id
-    }
-    response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/sensor_status',params=para)
-    return response['sensor_status']['sensor_health']['code_name'],True
-
+def get_sensor_status(sensor_type: str, location: str):
+    sensor_id , flag = get_sensor_id(sensor_type, location)
+    if flag:
+        para={
+            "sensor_id": int(sensor_id)
+        }
+        response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/sensor_status',params=para)
+        return response['sensor_status']['sensor_health']['code_name'],True
+    else:
+        return sensor_id
 
 def get_unit_status(unit_id : int):
     para={
