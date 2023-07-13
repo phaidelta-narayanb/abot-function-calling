@@ -10,7 +10,10 @@ import functions
 load_dotenv()
 openai.api_key = os.getenv('OPENAI_API_KEY')
 
-def get_response(messages, functions):
+CONTINUE = object()
+
+
+def determine_function_to_call(messages, functions):
     response = openai.ChatCompletion.create(
         model="gpt-3.5-turbo-0613",
         messages=messages,
@@ -65,9 +68,8 @@ def get_func_response(messages,response):
 
 
 def call_openai_completion(history):
-    response = get_response(history, functions.genesis)
-    messages = get_func_response(history, response)
-    return messages
+    response = determine_function_to_call(history, functions.genesis)
+    return get_func_response(history, response)
 
 def execute_prompt(history, prompt):
     history.append({"role": "user", "content": prompt})
@@ -79,4 +81,8 @@ history = []
 def main(text):
     prompt = f"current time is {datetime.now().isoformat()}; {text}"
     response = execute_prompt(history, prompt)
+    for iteration in range(10):
+        if response is not CONTINUE:
+            return response
+        response = call_openai_completion(history)
     return response
