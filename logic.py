@@ -43,15 +43,12 @@ def parse_response(history, response):
             function_name = message["function_call"]["name"]
             fuction_to_call = available_functions[function_name]
             function_args = json.loads(message["function_call"]["arguments"])
-            args = []
-            for i in function_args:
-                args.append(function_args.get(i))
             # print("function_args: ",function_args)
 
             # print("function_response: ",function_response)
 
             try:
-                function_response = fuction_to_call(*args)
+                function_response = fuction_to_call(**function_args)
                 history.append({
                     "role": "function",
                     "name": function_name,
