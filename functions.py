@@ -23,7 +23,7 @@ genesis = [
             "type": "object",
             "properties": {
                 "sensor_type":SENSOR_TYPE,
-                "unit_name": UNIT_NAME,
+                "location": UNIT_NAME,
                 "agg_range":{
                     "type": "string", "enum": ["15","30","1 day"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation"
@@ -38,7 +38,7 @@ genesis = [
 
                 }
             },
-            "required": ["sensor_type","unit_name"],
+            "required": ["sensor_type","location"],
         },
         },
     {
@@ -48,7 +48,7 @@ genesis = [
                 "type": "object",
             "properties": {
                 "sensor_type": SENSOR_TYPE,
-                "unit_name": UNIT_NAME,
+                "location": UNIT_NAME,
                 "agg_range":{
                     "type": "string", "enum": ["15","30","1 day"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation"
@@ -63,7 +63,7 @@ genesis = [
 
                 }
             },
-                "required": ["sensor_type","unit_name"],
+                "required": ["sensor_type","location"],
             },
         },
     {
@@ -73,7 +73,7 @@ genesis = [
                 "type": "object",
             "properties": {
                 "sensor_type": SENSOR_TYPE,
-                "unit_name": UNIT_NAME,
+                "location": UNIT_NAME,
                 "method":{
                     "type": "string", "enum": ["Max","Min","AVG"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation"
@@ -88,7 +88,7 @@ genesis = [
 
                 }
             },
-                "required": ["sensor_type","unit_name"],
+                "required": ["sensor_type","location"],
             },
         },
         {
@@ -98,9 +98,9 @@ genesis = [
                 "type": "object",
             "properties": {
                 "sensor_type": SENSOR_TYPE,
-                "unit_name": UNIT_NAME,
+                "location": UNIT_NAME,
             },
-                "required": ["sensor_type","unit_name"],
+                "required": ["sensor_type","location"],
             },
         },
         {
@@ -124,9 +124,9 @@ genesis = [
                 "type": "object",
             "properties": {
                 "sensor_type": SENSOR_TYPE,
-                "unit_name": UNIT_NAME,
+                "location": UNIT_NAME,
             },
-                "required": ["sensor_type","unit_name"],
+                "required": ["sensor_type","location"],
             },
         },
     
