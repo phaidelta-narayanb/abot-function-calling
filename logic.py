@@ -97,12 +97,25 @@ class LimitedList(list):
         if len(self) > self.maxlen:
             self.pop(0)
 
-message_history = LimitedList(10)
+message_history = LimitedList(maxlen=10)
+
+PROMPT_FORMAT = '''Given the context, fulfuill the query below it. Context:
+{context}
+---
+Query: {query}
+'''
+
+MAX_QUERY_ITERS = 10
 
 def main(text):
-    prompt = f"current time is {datetime.now().isoformat()}; {text}"
+    prompt = PROMPT_FORMAT.format(
+        context = f"Current time: {datetime.now().isoformat()}",
+        query = text
+    )
+
+    # Run query and followup messages till done, limit to max iterations
     response = execute_prompt(message_history, prompt)
-    for iteration in range(10):
+    for iteration in range(MAX_QUERY_ITERS):
         if response is not CONTINUE:
             return response
         response = call_openai_completion(message_history)
