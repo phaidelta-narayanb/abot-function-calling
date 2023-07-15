@@ -125,12 +125,9 @@ genesis = [
             "parameters": {
                 "type": "object",
             "properties": {
-                "unit_id": {
-                    "type": "string",
-                    "description": "all area under warehouse has are known by unit each unit has a id unit_id",
-                },
+                "unit_name": UNIT_NAME,
             },
-                "required": ["unit_id"],
+                "required": ["unit_name"],
             },
         },
         {
@@ -172,11 +169,21 @@ def get_sensor_id(sensor_type: str, location: str):
          "location": location
     }
     response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/sensor/find',params=para)
-    print("response : ", response)
     try :
         return str(response[0]['sensor_id']),True
     except TypeError:
          return "Sensor not found",False
+
+
+def get_unit_id(unit_name: str):
+    para = {
+         "unit_name":unit_name
+    }
+    response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/unit/find',params=para)
+    try :
+        return str(response[0]['unit_id']),True
+    except TypeError:
+         return "Unit not found",False
 
 def get_chart_data(sensor_type: str, location: str, agg_range : str = 15, time_from : str =None, time_to : str =None):
     # print(f"getting report for sensor_id : {sensor_id} for time duration of {time_from} to {time_to} agg at {agg_range}")
@@ -208,7 +215,7 @@ def get_summary_of_data(sensor_type: str, location: str, method, time_from=None,
             "timestamp_to":time_to
         }
         response = api_request.get_api_response(url=GENESIS_DATA_PREFIX+'/sensor',params=para)
-        return json.dumps({'data':response['data'][:10]}),True
+        return json.dumps({'data':response['data']}),True
     else:
         return sensor_id, True
 
@@ -223,12 +230,16 @@ def get_sensor_status(sensor_type: str, location: str):
     else:
         return sensor_id, True
 
-def get_unit_status(unit_id : int):
-    para={
-        "unit_id": unit_id
-    }
-    response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/unit_status',params=para)
-    return response['unit_status']['unit_health']['code_name'], True
+def get_unit_status(unit_name : str):
+    unit_id, flag = get_unit_id(unit_name)
+    if flag:
+        para={
+            "unit_id": unit_id
+        }
+        response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/unit_status',params=para)
+        return response['unit_status']['unit_health']['code_name'], True
+    else:
+        return "Unit Not Found",False
 
 def get_warehouse_summary():
     response = api_request.get_genesis_response(api='/metrics/warehouse/1', params=None)
