@@ -4,9 +4,9 @@ import os
 
 load_dotenv()
 
-fulfillment_url = "http://localhost:8001"
+FULFILLMENT_URL = os.getenv('FULFILLMENT_URL')
 
-GENESISI_URL = "https://api.phaidelta.com/backend"
+GENESISI_URL = os.getenv('GENESISI_URL')
 
 
 GENESISI_HEADER = {'Authorization': os.getenv('GENESIS_AUTH_TOKEN')}
@@ -14,7 +14,7 @@ GENESISI_HEADER = {'Authorization': os.getenv('GENESIS_AUTH_TOKEN')}
 
 def get_api_response(url, params):
     try:
-        url = fulfillment_url+url
+        url = FULFILLMENT_URL+url
         response = requests.get(url=url,params=params)
         if response.status_code == 200:
             data = response.json()
