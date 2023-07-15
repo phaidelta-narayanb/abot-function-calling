@@ -10,4 +10,9 @@ if __name__ == "__main__":
         if len(text_input) == 0:
             continue
 
-        print("ABOT:", logic.main(text_input))
+        output = logic.main(text_input)
+
+        if 'text' in output:
+            print("ABOT:", output['text'])
+        else:
+            print("ABOT:", output)
