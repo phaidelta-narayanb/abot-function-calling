@@ -1,4 +1,3 @@
-
 import os
 from dotenv import load_dotenv
 import openai
@@ -9,11 +8,12 @@ from uuid import uuid4
 from langchain.memory import ConversationBufferMemory
 
 import functions
+
 # from functions import genesis, get_chart_data, save_report_pdf, get_summary_of_data
 
 load_dotenv()
 
-openai.api_key = os.getenv('OPENAI_API_KEY')
+openai.api_key = os.getenv("OPENAI_API_KEY")
 
 
 class Storage(dict):
@@ -35,7 +35,7 @@ available_functions = {
     "save_report_pdf": functions.save_report_pdf,
     "get_summary_of_data": functions.get_summary_of_data,
     "get_sensor_status": functions.get_sensor_status,
-    "get_sensor_id" : functions.get_sensor_id,
+    "get_sensor_id": functions.get_sensor_id,
     "get_unit_status": functions.get_unit_status,
     "get_warehouse_summary": functions.get_warehouse_summary,
     "get_landing_page_summary": functions.get_landing_page_summary,
@@ -51,8 +51,7 @@ class FunctionCallChain:
         self._history = []
         self._storage = Storage()
         self.memory = ConversationBufferMemory(
-            memory_key="chat_history",
-            return_messages=True
+            memory_key="chat_history", return_messages=True
         )
 
     def determine_function_to_call(self, functions):
@@ -60,17 +59,17 @@ class FunctionCallChain:
             model="gpt-3.5-turbo-0613",
             messages=self._history,
             functions=functions,
-            function_call="auto",  
+            function_call="auto",
         )
         return response
 
     def parse_response(self, response):
         message_choice = response["choices"][0]
-        message = message_choice['message']
+        message = message_choice["message"]
         # print("response_message", message_choice)
         self._history.append(message)
 
-        if message['role'] == 'assistant':
+        if message["role"] == "assistant":
             if message.get("function_call"):
                 function_name = message["function_call"]["name"]
                 fuction_to_call = available_functions[function_name]
@@ -87,20 +86,22 @@ class FunctionCallChain:
                         should_parse = True
 
                     if should_parse:
-                        self._history.append({
-                            "role": "function",
-                            "name": function_name,
-                            "content": json.dumps(function_response)
-                        })
+                        self._history.append(
+                            {
+                                "role": "function",
+                                "name": function_name,
+                                "content": json.dumps(function_response),
+                            }
+                        )
                         return CONTINUE
                     else:
                         return function_response
                 except KeyError:
                     return dict(text=f"Error: No such function {function_name}")
 
-            if message['content'] is not None:
+            if message["content"] is not None:
                 # Simple reply from the AI
-                return dict(text=message['content'])
+                return dict(text=message["content"])
             return message
         return response
 
@@ -114,8 +115,7 @@ class FunctionCallChain:
 
     def run(self, text):
         prompt = self._prompt.format(
-            context = f"Current time: {datetime.now().isoformat()}",
-            input = text
+            context=f"Current time: {datetime.now().isoformat()}", input=text
         )
 
         # Run query and followup messages till done, limit to max iterations
@@ -132,24 +132,25 @@ class FunctionCallChain:
     # Langcorn requirements
     @property
     def input_keys(self):
-        return ['input']
+        return ["input"]
 
     @property
     def output_keys(self):
         return []
-    
+
     @property
     def input_key(self):
-        return 'input'
+        return "input"
 
 
-PROMPT_FORMAT = '''Given the context, fulfuill the query below it. Context:
+PROMPT_FORMAT = """Given the context, fulfuill the query below it. Context:
 {context}
 ---
 Query: {input}
-'''
+"""
 
 chain = FunctionCallChain(PROMPT_FORMAT)
+
 
 def main(text):
     return json.loads(chain(text))
