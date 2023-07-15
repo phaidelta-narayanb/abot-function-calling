@@ -4,39 +4,36 @@ import os
 
 load_dotenv()
 
-FULFILLMENT_URL = os.getenv('FULFILLMENT_URL')
+FULFILLMENT_URL = os.getenv("FULFILLMENT_URL")
 
-GENESISI_URL = os.getenv('GENESISI_URL')
+GENESISI_URL = os.getenv("GENESISI_URL")
 
 
-GENESISI_HEADER = {'Authorization': os.getenv('GENESIS_AUTH_TOKEN')}
+GENESISI_HEADER = {"Authorization": os.getenv("GENESIS_AUTH_TOKEN")}
 
 
 def get_api_response(url, params):
     try:
-        url = FULFILLMENT_URL+url
-        response = requests.get(url=url,params=params)
+        url = FULFILLMENT_URL + url
+        response = requests.get(url=url, params=params)
         if response.status_code == 200:
             data = response.json()
             return data
         else:
             return f"Request failed with status code: {response.status_code}"
-        
+
     except requests.exceptions.RequestException as e:
         return f"Error: {e}"
 
 
 def get_genesis_response(api, params):
     try:
-        url = GENESISI_URL+api
+        url = GENESISI_URL + api
         response = requests.get(url, headers=GENESISI_HEADER)
         if response.status_code == 200:
             data = response.json()
             return data
         else:
-            return f"Request failed with status code: {response.status_code}"        
+            return f"Request failed with status code: {response.status_code}"
     except requests.exceptions.RequestException as e:
         return f"Error: {e}"
-        
-        
-        
