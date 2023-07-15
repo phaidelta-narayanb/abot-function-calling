@@ -142,6 +142,29 @@ genesis = [
                 "required": ["sensor_type","location"],
             },
         },
+        {
+            "name": "get_sensor_list",
+            "description": "Use to get list of sensor with sensor_type and location information if nothing is provided pass None",
+            "parameters": {
+                "type": "object",
+            "properties": {
+                "sensor_type": SENSOR_TYPE,
+                "location": UNIT_NAME,
+            },
+
+            },
+        },
+        {
+            "name": "get_unit_list",
+            "description": "Use to get list of unit with location information if nothing is provided pass None",
+            "parameters": {
+                "type": "object",
+            "properties": {
+                "location": UNIT_NAME,
+            },
+
+            },
+        },
                 {
             "name": "get_warehouse_summary",
             "description": "Use to get Summary for warehouse level data",
@@ -174,6 +197,21 @@ def get_sensor_id(sensor_type: str, location: str):
     except TypeError:
          return "Sensor not found",False
 
+def get_sensor_list(sensor_type: str= None, location: str=None):
+    response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/sensor/list',params=None)
+    print(response)
+    if isinstance(response, list):
+        return response,True
+    else:
+         return "No Sensor found",False
+
+def get_unit_list(location: str=None):
+    response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/unit/list',params=None)
+    print(response)
+    if isinstance(response, list):
+        return response,True
+    else:
+         return "No Unit found",False
 
 def get_unit_id(unit_name: str):
     para = {
@@ -243,7 +281,7 @@ def get_unit_status(unit_name : str):
 
 def get_warehouse_summary():
     response = api_request.get_genesis_response(api='/metrics/warehouse/1', params=None)
-    return json.dumps(response['wv_warehouse_metrics'][:10]), True
+    return json.dumps(response), True
 
 def get_landing_page_summary():
     response = api_request.get_genesis_response(api='/locations/1/summary',params=None)

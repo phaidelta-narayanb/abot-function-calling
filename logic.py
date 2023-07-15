@@ -38,7 +38,9 @@ available_functions = {
     "get_sensor_id" : functions.get_sensor_id,
     "get_unit_status": functions.get_unit_status,
     "get_warehouse_summary": functions.get_warehouse_summary,
-    "get_landing_page_summary": functions.get_landing_page_summary
+    "get_landing_page_summary": functions.get_landing_page_summary,
+    "get_sensor_list": functions.get_sensor_list,
+    "get_unit_list": functions.get_unit_list
 
 }  
 
@@ -73,8 +75,8 @@ class FunctionCallChain:
                 function_name = message["function_call"]["name"]
                 fuction_to_call = available_functions[function_name]
                 function_args = json.loads(message["function_call"]["arguments"])
-                # print("function_args: ",function_args)
-
+                print("function_args: ",function_args)
+                print("function_args: ",function_args)
                 # print("function_response: ",function_response)
 
                 try:
