@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 import openai
 import json
 from datetime import datetime
+from uuid import uuid4
 
 from langchain.memory import ConversationBufferMemory
 
@@ -13,6 +14,13 @@ import functions
 load_dotenv()
 
 openai.api_key = os.getenv('OPENAI_API_KEY')
+
+
+class Storage(dict):
+    def var(self, val):
+        name = uuid4().hex
+        self[name] = val
+        return name
 
 
 CONTINUE = object()
@@ -39,6 +47,7 @@ class FunctionCallChain:
     def __init__(self, prompt: str):
         self._prompt = prompt
         self._history = []
+        self._storage = Storage()
         self.memory = ConversationBufferMemory(
             memory_key="chat_history",
             return_messages=True
@@ -90,7 +99,7 @@ class FunctionCallChain:
             if message['content'] is not None:
                 # Simple reply from the AI
                 return dict(text=message['content'])
-
+            return message
         return response
 
     def call_openai_completion(self):
@@ -104,7 +113,7 @@ class FunctionCallChain:
     def run(self, text):
         prompt = self._prompt.format(
             context = f"Current time: {datetime.now().isoformat()}",
-            query = text
+            input = text
         )
 
         # Run query and followup messages till done, limit to max iterations
@@ -121,7 +130,7 @@ class FunctionCallChain:
     # Langcorn requirements
     @property
     def input_keys(self):
-        return ['query']
+        return ['input']
 
     @property
     def output_keys(self):
@@ -129,13 +138,13 @@ class FunctionCallChain:
     
     @property
     def input_key(self):
-        return 'query'
+        return 'input'
 
 
 PROMPT_FORMAT = '''Given the context, fulfuill the query below it. Context:
 {context}
 ---
-Query: {query}
+Query: {input}
 '''
 
 chain = FunctionCallChain(PROMPT_FORMAT)
