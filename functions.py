@@ -8,11 +8,27 @@ GENESIS_QUERY_PREFIX ="/genesis/query"
 
 SENSOR_TYPE = {
                     "type": "string","enum": ["Temperature","Humidity","Door"],
-                    "description": "sensor_type is a metric type of the sensor",
+                    "description": '''sensor_type is a metric type of the sensor
+                    The extracted sensor types should be returned as a string, with each sensor type capitalized in title case
+                    ''',
                 }
+
 UNIT_NAME = {
                     "type": "string",
-                    "description": "unit_name is a universal unit name for each location eg: VER_W1_B2_FF_A is Verna Warehouse 1 Building 2 First Floor A and GOA_W2_B3_GF_B is GOA Warehouse 2 Building 3 ground floor B if information is not provided use '%' for missing data",
+                    "description": '''unit_name is a universal unit name for each location 
+                    If we don't know the warehouse from the location name, it can be represented by '%' (e.g., 'Verna building 2 Ground Floor' is 'VER_W%_B2_GF').
+                    If we don't know the floor from the location name, it can be represented by '%' (e.g., 'Verna Warehouse building 2' is 'VER_W1_B2_%').
+                    If we don't know the building from the location name, it can be represented by '%' (e.g., 'Verna Warehouse 2 Ground Floor' is 'VER_W2_%_GF').
+                    Example: 
+                        - 'VER_W1_B2_GF_B' corresponds to 'Verna Warehouse 1 Building 2 Ground Floor B'.
+                        - 'VER_W2_B5_FF_C' corresponds to 'Verna Warehouse 2 Building 5 First Floor C'.
+                        - 'KUD_W1_B2_GF_X_1_temp' corresponds to 'Kundai Warehouse 1 Building 2 Ground Floor X 1 Temperature'.
+                        - 'VER_W1_WARLVL_WARLVL_WARLVL' corresponds to 'Verna Warehouse level'.
+                        - 'KUD_W1_WARLVL_WARLVL_WARLVL' corresponds to 'Kundai Warehouse level'.
+                        - 'VER_%_B2_GF' corresponds to 'Verna building 2 Ground Floor'
+                        - 'VER_W1_B2_%' corresponds to 'Verna Warehouse building 2' 
+                        - 'VER_W2_%_GF' corresponds to 'Verna Warehouse 2 Ground Floor' 
+                                                ''',
                 }
 
 genesis = [    
@@ -129,6 +145,24 @@ genesis = [
                 "required": ["sensor_type","location"],
             },
         },
+                {
+            "name": "get_warehouse_summary",
+            "description": "Use to get Summary for warehouse level data",
+            "parameters": {
+                "type": "object",
+            "properties": {
+            },
+            },
+        },
+                {
+            "name": "get_landing_page_summary",
+            "description": "Use to get Summary for landing page",
+            "parameters": {
+                "type": "object",
+            "properties": {
+            },
+            },
+        },
     
         ]
 
@@ -196,8 +230,12 @@ def get_unit_status(unit_id : int):
     response = api_request.get_api_response(url=GENESIS_QUERY_PREFIX+'/unit_status',params=para)
     return response['unit_status']['unit_health']['code_name'], True
 
-def get_warehouse_summary(wareshouse_id : int):
-        para={
-        "wareshouse_id": wareshouse_id
-    }
+def get_warehouse_summary():
+    response = api_request.get_genesis_response(api='/metrics/warehouse/1', params=None)
+    return json.dumps(response['wv_warehouse_metrics'][:10]), True
+
+def get_landing_page_summary():
+    response = api_request.get_genesis_response(api='/locations/1/summary',params=None)
+    return json.dumps(response), True
+
     
