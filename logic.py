@@ -1,26 +1,23 @@
 import os
 from dotenv import load_dotenv
 import openai
+from openai.error import ServiceUnavailableError
 import json
 from datetime import datetime
-from uuid import uuid4
 
-from langchain.memory import ConversationBufferMemory
+from langchain.memory import ConversationBufferWindowMemory
+
+import traceback
 
 import functions
+from var_storage import Storage
+from api_request import ChatMessage
 
 # from functions import genesis, get_chart_data, save_report_pdf, get_summary_of_data
 
 load_dotenv()
 
 openai.api_key = os.getenv("OPENAI_API_KEY")
-
-
-class Storage(dict):
-    def var(self, val):
-        name = uuid4().hex
-        self[name] = val
-        return name
 
 
 CONTINUE = object()
@@ -31,9 +28,10 @@ MAX_QUERY_ITERS = 10
 
 
 available_functions = {
-    "get_chart_data": functions.get_chart_data,
-    "save_report_pdf": functions.save_report_pdf,
-    "get_summary_of_data": functions.get_summary_of_data,
+    "generate_chart_data": functions.generate_chart_data,
+    "display_chart": functions.display_chart,
+    # "save_report_pdf": functions.save_report_pdf,
+    # "get_summary_of_data": functions.get_summary_of_data,
     "get_sensor_status": functions.get_sensor_status,
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_status": functions.get_unit_status,
@@ -48,11 +46,15 @@ available_functions = {
 class FunctionCallChain:
     def __init__(self, prompt: str):
         self._prompt = prompt
-        self._history = []
         self._storage = Storage()
-        self.memory = ConversationBufferMemory(
-            memory_key="chat_history", return_messages=True
+        self.memory = ConversationBufferWindowMemory(
+            memory_key="chat_history",
+            return_messages=True,
+            k=3,
+            human_prefix='user',
+            ai_prefix='assistant'
         )
+        self._history = self.memory.chat_memory.messages
 
     def determine_function_to_call(self, functions):
         response = openai.ChatCompletion.create(
@@ -64,6 +66,8 @@ class FunctionCallChain:
         return response
 
     def parse_response(self, response):
+        if response is None:
+            return CONTINUE
         message_choice = response["choices"][0]
         message = message_choice["message"]
         # print("response_message", message_choice)
@@ -71,33 +75,66 @@ class FunctionCallChain:
 
         if message["role"] == "assistant":
             if message.get("function_call"):
+                print(message)
                 function_name = message["function_call"]["name"]
-                fuction_to_call = available_functions[function_name]
-                function_args = json.loads(message["function_call"]["arguments"])
-                print("function_args: ",function_args)
-                print("function_args: ",function_args)
-                # print("function_response: ",function_response)
+                try:
+                    function_args = json.loads(message["function_call"]["arguments"])
+                except json.decoder.JSONDecodeError:
+                    self._history.append(
+                        {
+                            "role": "function",
+                            "name": function_name,
+                            "content": "Arguments not in proper JSON format"
+                        }
+                    )
+                    return CONTINUE
 
                 try:
-                    function_response = fuction_to_call(**function_args)
-                    if isinstance(function_response, tuple):
-                        function_response, should_parse = function_response
-                    else:
-                        should_parse = True
-
-                    if should_parse:
-                        self._history.append(
-                            {
-                                "role": "function",
-                                "name": function_name,
-                                "content": json.dumps(function_response),
-                            }
-                        )
-                        return CONTINUE
-                    else:
-                        return function_response
+                    fuction_to_call = available_functions[function_name]
                 except KeyError:
-                    return dict(text=f"Error: No such function {function_name}")
+                    self._history.append(
+                        {
+                            "role": "function",
+                            "name": function_name,
+                            "content": "function %s does not exist" % function_name
+                        }
+                    )
+                    return CONTINUE
+
+                try:
+                    with self._storage:
+                        function_response = fuction_to_call(**function_args)
+                except TypeError as e:
+                    self._history.append(
+                        {
+                            "role": "function",
+                            "name": function_name,
+                            "content": str(e)
+                        }
+                    )
+                    return CONTINUE
+                except Exception as e:
+                    traceback.print_exc()
+                    self._history.append(
+                        {
+                            "role": "function",
+                            "name": function_name,
+                            "content": json.dumps({"error": str(e)})
+                        }
+                    )
+                    return CONTINUE
+
+                if not isinstance(function_response, ChatMessage):
+                    # Pass output back to OpenAI for further processing
+                    self._history.append(
+                        {
+                            "role": "function",
+                            "name": function_name,
+                            "content": json.dumps(function_response)
+                        }
+                    )
+                    return CONTINUE
+                return function_response
 
             if message["content"] is not None:
                 # Simple reply from the AI
@@ -106,8 +143,7 @@ class FunctionCallChain:
         return response
 
     def call_openai_completion(self):
-        response = self.determine_function_to_call(functions.genesis)
-        return self.parse_response(response)
+        return self.parse_response(self.determine_function_to_call(functions.genesis))
 
     def execute_prompt(self, prompt: str):
         self._history.append({"role": "user", "content": prompt})
@@ -119,13 +155,18 @@ class FunctionCallChain:
         )
 
         # Run query and followup messages till done, limit to max iterations
-        response = self.execute_prompt(prompt)
-        for iteration in range(MAX_QUERY_ITERS):
-            if response is not CONTINUE:
-                break
-            response = self.call_openai_completion()
+        try:
+            response = self.execute_prompt(prompt)
+            for iteration in range(MAX_QUERY_ITERS):
+                if response is not CONTINUE:
+                    break
+                response = self.call_openai_completion()
+        except Exception as e:
+            return ChatMessage(text="An error occured processing the request:\n> {}\n\nPlease report this issue to the PhAIdelta admin.".format(str(e)))
 
-        return json.dumps(response)
+        if isinstance(response, ChatMessage):
+            return response
+        return ChatMessage.parse_obj(response)
 
     __call__ = run
 
@@ -151,6 +192,5 @@ Query: {input}
 
 chain = FunctionCallChain(PROMPT_FORMAT)
 
+main = chain
 
-def main(text):
-    return json.loads(chain(text))

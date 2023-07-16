@@ -1,39 +1,65 @@
 import requests
 from dotenv import load_dotenv
 import os
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Extra
+import time
+
 
 load_dotenv()
 
 FULFILLMENT_URL = os.getenv("FULFILLMENT_URL")
 
-GENESISI_URL = os.getenv("GENESISI_URL")
+GENESIS_URL = os.getenv("GENESIS_URL")
 
 
-GENESISI_HEADER = {"Authorization": os.getenv("GENESIS_AUTH_TOKEN")}
+GENESIS_HEADER = {"Authorization": os.getenv("GENESIS_AUTH_TOKEN")}
+
+
+class StatusError(Exception):
+    pass
+
+class RequestError(Exception):
+    pass
+
+class ChatMessage(BaseModel):
+    text: Optional[str] = None
+    image: Optional[str] = None
+    buttons: Optional[List[Dict[str, Any]]] = None
+    attachment: Optional[str] = None
+    custom: Optional[Dict[str, Any]] = None
+
+    class Config:
+        extra = Extra.allow
 
 
 def get_api_response(url, params):
     try:
         url = FULFILLMENT_URL + url
-        response = requests.get(url=url, params=params)
-        if response.status_code == 200:
-            data = response.json()
-            return data
+        for attempt in range(5):
+            response = requests.get(url=url, params=params)
+            if response.status_code == 200:
+                data = response.json()
+                return data
+            elif response.status_code == 500:
+                print("Attempt %d failed, trying again" % attempt)
+                time.sleep(2)
+                continue
         else:
-            return f"Request failed with status code: {response.status_code}"
-
+            if response.status_code != 200:
+                raise StatusError(f"Request failed with status code: {response.status_code}")
     except requests.exceptions.RequestException as e:
-        return f"Error: {e}"
+        raise RequestError(f"Error: {e}")
 
 
 def get_genesis_response(api, params):
     try:
-        url = GENESISI_URL + api
-        response = requests.get(url, headers=GENESISI_HEADER)
+        url = GENESIS_URL + api
+        response = requests.get(url, headers=GENESIS_HEADER)
         if response.status_code == 200:
             data = response.json()
             return data
         else:
-            return f"Request failed with status code: {response.status_code}"
+            raise StatusError(f"Request ({url}) failed with status code: {response.status_code}")
     except requests.exceptions.RequestException as e:
-        return f"Error: {e}"
+        raise RequestError(f"Error: {e}")

@@ -11,7 +11,7 @@ if __name__ == "__main__":
 
         output = logic.main(text_input)
 
-        if "text" in output:
-            print("ABOT:", output["text"])
+        if output.text:
+            print("ABOT:", output.text)
         else:
             print("ABOT:", output)
