@@ -51,10 +51,10 @@ class FunctionCallChain:
             memory_key="chat_history",
             return_messages=True,
             k=3,
-            human_prefix='user',
-            ai_prefix='assistant'
+            # human_prefix='user',
+            # ai_prefix='assistant'
         )
-        self._history = self.memory.chat_memory.messages
+        self._history = []#self.memory.chat_memory.messages
 
     def determine_function_to_call(self, functions):
         response = openai.ChatCompletion.create(
