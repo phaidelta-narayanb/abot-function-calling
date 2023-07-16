@@ -9,7 +9,7 @@ if __name__ == "__main__":
         if len(text_input) == 0:
             continue
 
-        output = logic.main(text_input)
+        output = logic.chain._run(text_input)
 
         if output.text:
             print("ABOT:", output.text)

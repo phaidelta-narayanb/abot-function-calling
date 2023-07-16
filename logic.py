@@ -149,7 +149,7 @@ class FunctionCallChain:
         self._history.append({"role": "user", "content": prompt})
         return self.call_openai_completion()
 
-    def run(self, text):
+    def _run(self, text):
         prompt = self._prompt.format(
             context=f"Current time: {datetime.now().isoformat()}", input=text
         )
@@ -167,6 +167,9 @@ class FunctionCallChain:
         if isinstance(response, ChatMessage):
             return response
         return ChatMessage.parse_obj(response)
+
+    def run(self, text):
+        return self._run(text).json()
 
     __call__ = run
 
@@ -191,6 +194,3 @@ Query: {input}
 """
 
 chain = FunctionCallChain(PROMPT_FORMAT)
-
-main = chain
-
