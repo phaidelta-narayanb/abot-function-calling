@@ -188,7 +188,7 @@ class FunctionCallChain:
         return "input"
 
 
-PROMPT_FORMAT = """Given the context, fulfuill the query below it. Context:
+PROMPT_FORMAT = """Given the context, fulfuill the query below it. Try to use markdown if possible (such as list items). Give concise and direct answer whenever possible. Context:
 {context}
 ---
 Query: {input}
