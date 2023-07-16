@@ -150,6 +150,7 @@ class FunctionCallChain:
         return self.call_openai_completion()
 
     def _run(self, text):
+        self._history = []
         prompt = self._prompt.format(
             context=f"Current time: {datetime.now().isoformat()}", input=text
         )
