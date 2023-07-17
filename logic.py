@@ -192,7 +192,13 @@ class FunctionCallChain:
         return "input"
 
 
-PROMPT_FORMAT = """Given the context, fulfuill the query below it. Try to use markdown if possible (such as list items). Give concise and direct answer whenever possible. Do not provide explanation, only requested information. Context:
+PROMPT_FORMAT = """Given the context, fulfuill the query below it. Use markdown. Give concise answer starting with '-'. Don't be descriptive, only requested information. 
+eg: 
+- User: get me status and last value of verna w1 b2 ff b Humidity
+- ABOT: - Verna Warehouse 1 Building 2 Second Floor B Humidity Sensor
+- Status : NORMAL
+- Last value : 47.69 at 2023-07-17 16:58 
+ Context:
 {context}
 ---
 Query: {input}
