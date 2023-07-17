@@ -94,59 +94,71 @@ genesis = [
             "required": ["chart_data_var"]
         },
     },
-    {
-        "name": "save_report_pdf",
-        "description": "Use to save data for given time frame",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "sensor_type": SENSOR_TYPE_PARAM,
-                "location": UNIT_NAME_PARAM,
-                "agg_range": {
-                    "type": "string",
-                    "enum": ["15", "30", "1 day"],
-                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-                },
-                "time_from": {
-                    "type": "string",
-                    "description": "oldest timestamp from user in iso8601 format",
-                },
-                "time_to": {
-                    "type": "string",
-                    "description": "latest timestamp from user in iso8601 format",
-                },
-            },
-            "required": ["sensor_type", "location"],
-        },
-    },
-    {
-        "name": "get_summary_of_data",
-        "description": "Use to summary of data for given time frame",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "sensor_type": SENSOR_TYPE_PARAM,
-                "location": UNIT_NAME_PARAM,
-                "method": {
-                    "type": "string",
-                    "enum": ["Max", "Min", "AVG"],
-                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-                },
-                "time_from": {
-                    "type": "string",
-                    "description": "oldest timestamp from user in iso8601 format",
-                },
-                "time_to": {
-                    "type": "string",
-                    "description": "latest timestamp from user in iso8601 format",
-                },
-            },
-            "required": ["sensor_type", "location"],
-        },
-    },
+    # {
+    #     "name": "save_report_pdf",
+    #     "description": "Use to save data for given time frame",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #             "agg_range": {
+    #                 "type": "string",
+    #                 "enum": ["15", "30", "1 day"],
+    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+    #             },
+    #             "time_from": {
+    #                 "type": "string",
+    #                 "description": "oldest timestamp from user in iso8601 format",
+    #             },
+    #             "time_to": {
+    #                 "type": "string",
+    #                 "description": "latest timestamp from user in iso8601 format",
+    #             },
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
+    # {
+    #     "name": "get_summary_of_data",
+    #     "description": "Use to summary of data for given time frame",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #             "method": {
+    #                 "type": "string",
+    #                 "enum": ["Max", "Min", "AVG"],
+    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+    #             },
+    #             "time_from": {
+    #                 "type": "string",
+    #                 "description": "oldest timestamp from user in iso8601 format",
+    #             },
+    #             "time_to": {
+    #                 "type": "string",
+    #                 "description": "latest timestamp from user in iso8601 format",
+    #             },
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
     {
         "name": "get_sensor_status",
         "description": "Use to get Status/State of specific sensor or metric",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sensor_type": SENSOR_TYPE_PARAM,
+                "location": UNIT_NAME_PARAM,
+            },
+            "required": ["sensor_type", "location"],
+        },
+    },
+    {
+        "name": "get_sensor_value",
+        "description": "Use to get the value or last known reading of specific sensor or metric",
         "parameters": {
             "type": "object",
             "properties": {
@@ -397,6 +409,16 @@ def get_sensor_status(sensor_type: str, location: str):
     )
     return _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
 
+def get_sensor_value(sensor_type: str, location: str):
+    sensor_id = get_sensor_id(sensor_type, location)
+    para = {"sensor_id": int(sensor_id)}
+    response = api_request.get_api_response(
+        url=GENESIS_QUERY_PREFIX + "/sensor_status", params=para
+    )
+    return {
+        "last_value": _get_nested_or_none(response, "sensor_status", "last_value"),
+        "last_timestamp": _get_nested_or_none(response, "sensor_status", "last_timestamp")
+    }
 
 def get_unit_status(unit_name: str):
     unit_id = get_unit_id(unit_name)

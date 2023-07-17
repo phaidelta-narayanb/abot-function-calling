@@ -33,6 +33,7 @@ available_functions = {
     # "save_report_pdf": functions.save_report_pdf,
     # "get_summary_of_data": functions.get_summary_of_data,
     "get_sensor_status": functions.get_sensor_status,
+    "get_sensor_value": functions.get_sensor_value,
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_status": functions.get_unit_status,
     "get_warehouse_summary": functions.get_warehouse_summary,
@@ -150,9 +151,12 @@ class FunctionCallChain:
         return self.call_openai_completion()
 
     def _run(self, text):
+        if isinstance(text, dict):
+            text = text['input']
         self._history = []
         prompt = self._prompt.format(
-            context=f"Current time: {datetime.now().isoformat()}", input=text
+            context=f"Current time: {datetime.now().isoformat()}",
+            input=text
         )
 
         # Run query and followup messages till done, limit to max iterations
