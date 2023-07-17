@@ -193,12 +193,12 @@ genesis = [
     },
     {
         "name": "get_sensor_list",
-        "description": "Use to get list of sensor with sensor_type and location information if nothing is provided pass None",
+        "description": "Use to get list of sensor that returns list of sensors and their status",# with sensor_type and location information if nothing is provided pass None",
         "parameters": {
             "type": "object",
             "properties": {
-                "sensor_type": SENSOR_TYPE_PARAM,
-                "location": UNIT_NAME_PARAM,
+                # "sensor_type": SENSOR_TYPE_PARAM,
+                # "location": UNIT_NAME_PARAM,
                 "format": {
                     "type": "string",
                     "enum": ["markdown_list"],
@@ -223,8 +223,8 @@ genesis = [
         },
     },
     {
-        "name": "get_warehouse_summary",
-        "description": "Use to get Summary for warehouse level data",
+        "name": "get_units_summary",
+        "description": "Use for getting unit summary. Value is count of sensor out of range",
         "parameters": {
             "type": "object",
             "properties": {},
@@ -232,7 +232,7 @@ genesis = [
     },
     {
         "name": "get_landing_page_summary",
-        "description": "Use to get Summary for landing page",
+        "description": "Use to get Summary for warehouse such as attendance, emergencies, power and metrics out",
         "parameters": {
             "type": "object",
             "properties": {},
@@ -270,19 +270,19 @@ def _get_nested_or_none(obj, *keys):
     except KeyError:
         return
 
-def get_sensor_list(sensor_type: str = None, location: str = None, format: str = "markdown_list"):
+def get_sensor_list(format: str = "markdown_list"):
     response = api_request.get_api_response(
         url=GENESIS_QUERY_PREFIX + "/sensor/list", params = None
     )
-    print(response)
+    # print(response)
     if isinstance(response, list):
         if format == 'markdown_list':
             return '\n'.join(
-                '- [{sensor_id}] {sensor_name}: {sensor_status} - {latest_value}'.format(
-                    sensor_id=sensor['sensor_id'],
+                '- {sensor_name}: {sensor_status}'.format(
+                    # sensor_id=sensor['sensor_id'],
                     sensor_name=sensor['sensor_name'],
-                    latest_value=json.dumps(sensor.get('last_value')),
-                    sensor_type=sensor['sensor_type'],
+                    # latest_value=json.dumps(sensor.get('last_value')),
+                    # sensor_type=sensor['sensor_type'],
                     sensor_status=_get_nested_or_none(sensor, 'sensor_status', 'sensor_health', 'code_name')
                 ) for sensor in response
             )
@@ -299,10 +299,10 @@ def get_unit_list(location: str = None, format: str = "markdown_list"):
     if isinstance(response, list):
         if format == 'markdown_list':
             return '\n'.join(
-                '- [{unit_id}] {unit_name} ({unit_alias})'.format(
-                    unit_id=unit['unit_id'],
+                '- {unit_name}'.format(
+                    # unit_id=unit['unit_id'],
                     unit_name=unit['unit_urn'],
-                    unit_alias=unit['unit_alias']
+                    # unit_alias=unit['unit_alias']
                 ) for unit in response
             )
         raise Exception("Unknown format %s" % format)
@@ -312,10 +312,10 @@ def get_unit_list(location: str = None, format: str = "markdown_list"):
 
 def get_unit_id(unit_name: str):
     para = {"unit_name": unit_name}
-    response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/unit/find", params=para
-    )
     try:
+        response = api_request.get_api_response(
+            url=GENESIS_QUERY_PREFIX + "/unit/find", params=para
+        )
         return response[0]["unit_id"]
     except StatusError:
         try:
@@ -385,7 +385,7 @@ def save_report_pdf(
     )
 
 
-# TODO
+# TODO Pass final value only, use python with aggregation api
 def get_summary_of_data(
     sensor_type: str, location: str, method, time_from=None, time_to=None
 ):
@@ -429,7 +429,7 @@ def get_unit_status(unit_name: str):
     return _get_nested_or_none(response, "unit_status", "unit_health", "code_name")
 
 
-def get_warehouse_summary():
+def get_units_summary():
     response = api_request.get_genesis_response(api="/metrics/warehouse/1", params=None)
     response_text_summary = ''
     
@@ -441,14 +441,14 @@ def get_warehouse_summary():
     if len(warlvl_df) == 0:
         return 'No units are present in this warehouse'
 
-    response_text_summary += "> Data format: Unit ID, `Name (alias)`, `Number of out_of_range sensors`, `Status`\n"
+    response_text_summary += "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
 
     for lbl, unit_row in warlvl_df.iterrows():
-        name = unit_row['Unit Name'] or ''
-        if unit_row['Unit Alias'] is not None:
-            name += '(%s)' % unit_row['Unit Alias']
-        response_text_summary += '{}, `{}`, `{}`, `{}`\n'.format(
-            unit_row['Unit Id'],
+        name = unit_row['Unit Name']# or ''
+        # if unit_row['Unit Alias'] is not None:
+        #     name += '(%s)' % unit_row['Unit Alias']
+        response_text_summary += '`{}`, `{}`, `{}`\n'.format(
+            # unit_row['Unit Id'],
             name,
             unit_row['Value'],
             unit_row['State']

@@ -23,7 +23,7 @@ openai.api_key = os.getenv("OPENAI_API_KEY")
 CONTINUE = object()
 """Indicates a message needs more passes through OpenAI"""
 
-MAX_QUERY_ITERS = 10
+MAX_QUERY_ITERS = 3
 """How many times maximum to keep calling LLM till end is reached"""
 
 
@@ -36,7 +36,7 @@ available_functions = {
     "get_sensor_value": functions.get_sensor_value,
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_status": functions.get_unit_status,
-    "get_warehouse_summary": functions.get_warehouse_summary,
+    "get_units_summary": functions.get_units_summary,
     "get_landing_page_summary": functions.get_landing_page_summary,
     "get_sensor_list": functions.get_sensor_list,
     "get_unit_list": functions.get_unit_list
@@ -192,7 +192,7 @@ class FunctionCallChain:
         return "input"
 
 
-PROMPT_FORMAT = """Given the context, fulfuill the query below it. Try to use markdown if possible (such as list items). Give concise and direct answer whenever possible. Context:
+PROMPT_FORMAT = """Given the context, fulfuill the query below it. Try to use markdown if possible (such as list items). Give concise and direct answer whenever possible. Do not provide explanation, only requested information. Context:
 {context}
 ---
 Query: {input}
