@@ -32,7 +32,7 @@ GENESIS_QUERY_PREFIX = "/genesis/query"
 
 SENSOR_TYPE_PARAM = {
     "type": "string",
-    "enum": ["Temperature", "Humidity", "Door"],
+    "enum": ["Temperature", "RH", "Door","Fire","Water tank","Power - DG","Emergency Stop","Energy Meter- units"],
     "description": """sensor_type is a metric type of the sensor
 The extracted sensor types should be returned as a string, with each sensor type capitalized in title case
 """,
