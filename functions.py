@@ -281,7 +281,7 @@ def get_sensor_list(sensor_type: str = None, location: str = None, format: str =
                 '- [{sensor_id}] {sensor_name}: {sensor_status} - {latest_value}'.format(
                     sensor_id=sensor['sensor_id'],
                     sensor_name=sensor['sensor_name'],
-                    latest_value=json.dumps(sensor['last_value']),
+                    latest_value=json.dumps(sensor.get('last_value')),
                     sensor_type=sensor['sensor_type'],
                     sensor_status=_get_nested_or_none(sensor, 'sensor_status', 'sensor_health', 'code_name')
                 ) for sensor in response
