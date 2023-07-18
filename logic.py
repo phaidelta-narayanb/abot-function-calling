@@ -28,18 +28,19 @@ MAX_QUERY_ITERS = 3
 
 
 available_functions = {
-    "generate_chart_data": functions.generate_chart_data,
-    "display_chart": functions.display_chart,
+    # "generate_chart_data": functions.generate_chart_data,
+    # "display_chart": functions.display_chart,
     # "save_report_pdf": functions.save_report_pdf,
     # "get_summary_of_data": functions.get_summary_of_data,
-    "get_sensor_status": functions.get_sensor_status,
-    "get_sensor_value": functions.get_sensor_value,
+    # "get_sensor_status": functions.get_sensor_status,
+    # "get_sensor_value": functions.get_sensor_value,
     "get_sensor_id": functions.get_sensor_id,
-    "get_unit_status": functions.get_unit_status,
-    "get_units_summary": functions.get_units_summary,
-    "get_landing_page_summary": functions.get_landing_page_summary,
-    "get_sensor_list": functions.get_sensor_list,
-    "get_unit_list": functions.get_unit_list
+    "get_unit_id": functions.get_unit_id,
+    # "get_unit_status": functions.get_unit_status,
+    # "get_units_summary": functions.get_units_summary,
+    # "get_landing_page_summary": functions.get_landing_page_summary,
+    # "get_sensor_list": functions.get_sensor_list,
+    # "get_unit_list": functions.get_unit_list
 
 }  
 

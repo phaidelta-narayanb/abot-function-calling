@@ -1,11 +1,17 @@
 
 import json
+import yaml
+
+import logging
 import pandas as pd
 from datetime import datetime
 import api_request
 from api_request import StatusError, RequestError, ChatMessage
 from var_storage import Storage
-from typing import Optional
+from typing import Optional, List
+
+from langchain.schema import Document
+from vectorstore.genesis_pg import genesisdb
 
 '''
 ######################################################################################
@@ -25,6 +31,8 @@ Any other form will be converted to json and sent to OpenAI and repeat.
 
 
 '''
+
+LOGGER = logging.getLogger(__name__)
 
 
 GENESIS_DATA_PREFIX = "/genesis/data"
@@ -56,44 +64,47 @@ Example:
 }
 
 genesis = [
-    {
-        "name": "generate_chart_data",
-        "description": "Use to plot chart for data for a given time frame. Returns name of variable used to store chart data",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "sensor_type": SENSOR_TYPE_PARAM,
-                "location": UNIT_NAME_PARAM,
-                "agg_range": {
-                    "type": "string",
-                    "enum": ["15", "30", "1 day"],
-                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-                },
-                "time_from": {
-                    "type": "string",
-                    "description": "oldest timestamp from user in iso8601 format",
-                },
-                "time_to": {
-                    "type": "string",
-                    "description": "latest timestamp from user in iso8601 format",
-                },
-            },
-            "required": ["sensor_type", "location"],
-        },
-    },
-    {
-        "name": "display_chart",
-        "description": "Use to display chart generated and data stored in a variable. Requires name of variable previously used by generating chart",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "chart_data_var": {
-                    "type": "string"
-                }
-            },
-            "required": ["chart_data_var"]
-        },
-    },
+    # {
+    #     "name": "generate_chart_data",
+    #     "description": "Use to plot chart for data for a given time frame. Returns name of variable used to store chart data",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #             "agg_range": {
+    #                 "type": "string",
+    #                 "enum": ["15", "30", "1 day"],
+    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+    #             },
+    #             "time_from": {
+    #                 "type": "string",
+    #                 "description": "oldest timestamp from user in iso8601 format",
+    #             },
+    #             "time_to": {
+    #                 "type": "string",
+    #                 "description": "latest timestamp from user in iso8601 format",
+    #             },
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
+    # {
+    #     "name": "display_chart",
+    #     "description": "Use to display chart generated and data stored in a variable. Requires name of variable previously used by generating chart",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "chart_data_var": {
+    #                 "type": "string"
+    #             }
+    #         },
+    #         "required": ["chart_data_var"]
+    #     },
+    # },
+
+
+    # Already commented 1
     # {
     #     "name": "save_report_pdf",
     #     "description": "Use to save data for given time frame",
@@ -144,101 +155,131 @@ genesis = [
     #         "required": ["sensor_type", "location"],
     #     },
     # },
-    {
-        "name": "get_sensor_status",
-        "description": "Use to get Status/State of specific sensor or metric",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "sensor_type": SENSOR_TYPE_PARAM,
-                "location": UNIT_NAME_PARAM,
-            },
-            "required": ["sensor_type", "location"],
-        },
-    },
-    {
-        "name": "get_sensor_value",
-        "description": "Use to get the value or last known reading of specific sensor or metric",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "sensor_type": SENSOR_TYPE_PARAM,
-                "location": UNIT_NAME_PARAM,
-            },
-            "required": ["sensor_type", "location"],
-        },
-    },
-    {
-        "name": "get_unit_status",
-        "description": "Use to get status of unit or area under each locations",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "unit_name": UNIT_NAME_PARAM,
-            },
-            "required": ["unit_name"],
-        },
-    },
+
+
+
+    # Already commented 2
+    # {
+    #     "name": "get_sensor_status",
+    #     "description": "Use to get Status/State of specific sensor or metric",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
+    # {
+    #     "name": "get_sensor_value",
+    #     "description": "Use to get the value or last known reading of specific sensor or metric",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
+    # {
+    #     "name": "get_unit_status",
+    #     "description": "Use to get status of unit or area under each locations",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "unit_name": UNIT_NAME_PARAM,
+    #         },
+    #         "required": ["unit_name"],
+    #     },
+    # },
+
     {
         "name": "get_sensor_id",
-        "description": "Use to get sensor_id with sensor_type and location information",
+        "description": "Use to get the sensor_id from user's query (eg: Temperature sensor id at unit x)",
         "parameters": {
             "type": "object",
             "properties": {
-                "sensor_type": SENSOR_TYPE_PARAM,
-                "location": UNIT_NAME_PARAM,
-            },
-            "required": ["sensor_type", "location"],
-        },
-    },
-    {
-        "name": "get_sensor_list",
-        "description": "Use to get list of sensor that returns list of sensors and their status",# with sensor_type and location information if nothing is provided pass None",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                # "sensor_type": SENSOR_TYPE_PARAM,
-                # "location": UNIT_NAME_PARAM,
-                "format": {
-                    "type": "string",
-                    "enum": ["markdown_list"],
-                    "description": "Format of output to generate. markdown_list will give an item every line with identifier, name, alias and health status"
+                "sensor_query": {
+                    "type": "string"
                 }
             },
+            "required": ["sensor_query"],
         },
     },
     {
-        "name": "get_unit_list",
-        "description": "Use to get list of unit with location information if nothing is provided pass None.",
+        "name": "get_unit_id",
+        "description": "Use to get the unit_id from user's query about a unit (eg: unit x id, b1 cipla id, id of unit b2 ff a)",
         "parameters": {
             "type": "object",
             "properties": {
-                "location": UNIT_NAME_PARAM,
-                "format": {
-                    "type": "string",
-                    "enum": ["markdown_list"],
-                    "description": "Format of output to generate. markdown_list will give an item every line with identifier, name and alias"
+                "unit_query": {
+                    "type": "string"
                 }
             },
+            "required": ["unit_query"],
         },
     },
-    {
-        "name": "get_units_summary",
-        "description": "Use for getting unit summary. Value is count of sensor out of range",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-        },
-    },
-    {
-        "name": "get_landing_page_summary",
-        "description": "Use to get Summary for warehouse such as attendance, emergencies, power and metrics out",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-        },
-    },
+
+    # {
+    #     "name": "get_sensor_list",
+    #     "description": "Use to get list of sensor that returns list of sensors and their status",# with sensor_type and location information if nothing is provided pass None",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             # "sensor_type": SENSOR_TYPE_PARAM,
+    #             # "location": UNIT_NAME_PARAM,
+    #             "format": {
+    #                 "type": "string",
+    #                 "enum": ["markdown_list"],
+    #                 "description": "Format of output to generate. markdown_list will give an item every line with identifier, name, alias and health status"
+    #             }
+    #         },
+    #     },
+    # },
+    # {
+    #     "name": "get_unit_list",
+    #     "description": "Use to get list of unit with location information if nothing is provided pass None.",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "location": UNIT_NAME_PARAM,
+    #             "format": {
+    #                 "type": "string",
+    #                 "enum": ["markdown_list"],
+    #                 "description": "Format of output to generate. markdown_list will give an item every line with identifier, name and alias"
+    #             }
+    #         },
+    #     },
+    # },
+    # {
+    #     "name": "get_units_summary",
+    #     "description": "Use for getting unit summary. Value is count of sensor out of range",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {},
+    #     },
+    # },
+    # {
+    #     "name": "get_landing_page_summary",
+    #     "description": "Use to get Summary for warehouse such as attendance, emergencies, power and metrics out",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {},
+    #     },
+    # },
 ]
+
+
+def _decode_document(doc: Document) -> str:
+    c_type = doc.metadata.get('content_type')
+    if c_type == 'yaml':
+        return yaml.safe_load(doc.page_content)
+    elif c_type == 'json':
+        return json.loads(doc.page_content)
+
+    return doc.page_content
 
 
 class NotFoundError(Exception):
@@ -246,19 +287,31 @@ class NotFoundError(Exception):
         super().__init__(*args, **kwargs)
         self.details = details
 
-def get_sensor_id(sensor_type: str, location: str):
-    para = {"sensor_type": sensor_type, "location": location}
-    try:
-        response = api_request.get_api_response(
-            url=GENESIS_QUERY_PREFIX + "/sensor/find", params=para
-        )
-        return response[0]["sensor_id"]
-    except StatusError:
-        try:
-            detail = response.json()
-        except:
-            detail = None
-        raise NotFoundError("Sensor not found (%s at %s)" % (sensor_type, location), details=detail)
+def _find_documents(doc_query: str, search_k: int = 1) -> List[Document]:
+    LOGGER.info("Document query: %s" % doc_query)
+    docs : List[Document] = genesisdb.similarity_search(doc_query, k=search_k)
+    LOGGER.debug(f"Got docs: {docs}\n====")
+    return docs
+
+
+def get_sensor_id(sensor_query: str):
+    match_docs = _find_documents(f"Sensor {sensor_query}")
+    doc_content = _decode_document(match_docs[0])
+    return {"sensor_id": doc_content['sensor_id']}
+
+    # (sensor_type: str, location: str):
+    # para = {"sensor_type": sensor_type, "location": location}
+    # try:
+    #     response = api_request.get_api_response(
+    #         url=GENESIS_QUERY_PREFIX + "/sensor/find", params=para
+    #     )
+    #     return response[0]["sensor_id"]
+    # except StatusError:
+    #     try:
+    #         detail = response.json()
+    #     except:
+    #         detail = None
+    #     raise NotFoundError("Sensor not found (%s at %s)" % (sensor_type, location), details=detail)
 
 
 def _get_nested_or_none(obj, *keys):
@@ -310,19 +363,22 @@ def get_unit_list(location: str = None, format: str = "markdown_list"):
         raise NotFoundError("No Unit found")
 
 
-def get_unit_id(unit_name: str):
-    para = {"unit_name": unit_name}
-    try:
-        response = api_request.get_api_response(
-            url=GENESIS_QUERY_PREFIX + "/unit/find", params=para
-        )
-        return response[0]["unit_id"]
-    except StatusError:
-        try:
-            detail = response.json()
-        except:
-            detail = None
-        raise NotFoundError("Unit not found (%s)" % unit_name, details=detail)
+def get_unit_id(unit_query: str):
+    match_docs = _find_documents(f"Unit {unit_query}")
+    doc_content = _decode_document(match_docs[0])
+    return {"unit_id": doc_content['unit_id']}
+    # para = {"unit_name": unit_name}
+    # try:
+    #     response = api_request.get_api_response(
+    #         url=GENESIS_QUERY_PREFIX + "/unit/find", params=para
+    #     )
+    #     return response[0]["unit_id"]
+    # except StatusError:
+    #     try:
+    #         detail = response.json()
+    #     except:
+    #         detail = None
+    #     raise NotFoundError("Unit not found (%s)" % unit_name, details=detail)
 
 
 def generate_chart_data(

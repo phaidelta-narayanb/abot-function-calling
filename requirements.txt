@@ -1,4 +1,8 @@
 openai
 python-dotenv
 langchain
+sentence_transformers
+pgvector
 pandas
+psycopg2
+pyyaml
