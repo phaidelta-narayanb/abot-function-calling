@@ -287,15 +287,16 @@ class NotFoundError(Exception):
         super().__init__(*args, **kwargs)
         self.details = details
 
-def _find_documents(doc_query: str, search_k: int = 1) -> List[Document]:
-    LOGGER.info("Document query: %s" % doc_query)
-    docs : List[Document] = genesisdb.similarity_search(doc_query, k=search_k)
+def _find_documents(doc_query: str, search_k: int = 1, **filters) -> List[Document]:
+    LOGGER.info("Document query: \"%s\"" % doc_query)
+    docs : List[Document] = genesisdb.similarity_search(doc_query, k=search_k, filter=filters)
     LOGGER.debug(f"Got docs: {docs}\n====")
     return docs
 
 
 def get_sensor_id(sensor_query: str):
-    match_docs = _find_documents(f"Sensor {sensor_query}")
+    # I put 'sensor_id' because that field is present in the document, so it is more likely to find the correct documents
+    match_docs = _find_documents(f"sensor_id {sensor_query}", type="genesis/sensor") # Find only sensors
     doc_content = _decode_document(match_docs[0])
     return {"sensor_id": doc_content['sensor_id']}
 
@@ -364,7 +365,7 @@ def get_unit_list(location: str = None, format: str = "markdown_list"):
 
 
 def get_unit_id(unit_query: str):
-    match_docs = _find_documents(f"Unit {unit_query}")
+    match_docs = _find_documents(f"unit_id {unit_query}", type="genesis/warehouse/unit")
     doc_content = _decode_document(match_docs[0])
     return {"unit_id": doc_content['unit_id']}
     # para = {"unit_name": unit_name}
