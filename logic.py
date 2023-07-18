@@ -1,19 +1,21 @@
 import os
+import logging
 from dotenv import load_dotenv
 import openai
 from openai.error import ServiceUnavailableError
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 from langchain.memory import ConversationBufferWindowMemory
 
-import traceback
 
 import functions
 from var_storage import Storage
 from api_request import ChatMessage
 
 # from functions import genesis, get_chart_data, save_report_pdf, get_summary_of_data
+
+LOGGER = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -36,9 +38,9 @@ available_functions = {
     # "get_sensor_value": functions.get_sensor_value,
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_id": functions.get_unit_id,
-    # "get_unit_status": functions.get_unit_status,
+    "get_unit_status": functions.get_unit_status,
     # "get_units_summary": functions.get_units_summary,
-    # "get_landing_page_summary": functions.get_landing_page_summary,
+    "get_warehouse_summary": functions.get_warehouse_summary,
     # "get_sensor_list": functions.get_sensor_list,
     # "get_unit_list": functions.get_unit_list
 
@@ -116,7 +118,7 @@ class FunctionCallChain:
                     )
                     return CONTINUE
                 except Exception as e:
-                    traceback.print_exc()
+                    LOGGER.exception("Query resulted in an error (may be intentional)", exc_info=e)
                     self._history.append(
                         {
                             "role": "function",
@@ -156,7 +158,7 @@ class FunctionCallChain:
             text = text['input']
         self._history = []
         prompt = self._prompt.format(
-            context=f"Current time: {datetime.now().isoformat()}",
+            context=f"Current time: {datetime.now(tz=timezone.utc).isoformat()}",
             input=text
         )
 
@@ -193,13 +195,17 @@ class FunctionCallChain:
         return "input"
 
 
-PROMPT_FORMAT = """Given the context, fulfuill the query below it. Use markdown. Give concise answer starting with '-'. Don't be descriptive, only requested information. 
-eg: 
-- User: get me status and last value of verna w1 b2 ff b Humidity
-- ABOT: - Verna Warehouse 1 Building 2 Second Floor B Humidity Sensor
-- Status : NORMAL
-- Last value : 47.69 at 2023-07-17 16:58 
- Context:
+PROMPT_FORMAT = """Given the context, fulfill the query below it. Use markdown for output. Give concise, point-wise answer (points starting with -). Don't be descriptive, only provide requested information. Data with timestamp will be in UTC if not specified, convert it to IST.
+Example:
+Query: get me status and last value of verna w1 b2 ff b Humidity
+- Status: NORMAL
+- Last value: 47.69 at 2023-07-17 16:58 IST
+
+Query: b1 cipla status
+Status: NORMAL
+
+---
+Context:
 {context}
 ---
 Query: {input}

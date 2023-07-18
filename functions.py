@@ -1,4 +1,3 @@
-
 import json
 import yaml
 
@@ -8,12 +7,14 @@ from datetime import datetime
 import api_request
 from api_request import StatusError, RequestError, ChatMessage
 from var_storage import Storage
-from typing import Optional, List
+from typing import Optional, List, Tuple
+from operator import itemgetter
+
 
 from langchain.schema import Document
 from vectorstore.genesis_pg import genesisdb
 
-'''
+"""
 ######################################################################################
                                 READ THIS FRIST
 ######################################################################################
@@ -30,7 +31,7 @@ Second form will directly go to GPT model.
 Any other form will be converted to json and sent to OpenAI and repeat.
 
 
-'''
+"""
 
 LOGGER = logging.getLogger(__name__)
 
@@ -40,7 +41,16 @@ GENESIS_QUERY_PREFIX = "/genesis/query"
 
 SENSOR_TYPE_PARAM = {
     "type": "string",
-    "enum": ["Temperature", "RH", "Door","Fire","Water tank","Power - DG","Emergency Stop","Energy Meter- units"],
+    "enum": [
+        "Temperature",
+        "RH",
+        "Door",
+        "Fire",
+        "Water tank",
+        "Power - DG",
+        "Emergency Stop",
+        "Energy Meter- units",
+    ],
     "description": """sensor_type is a metric type of the sensor
 The extracted sensor types should be returned as a string, with each sensor type capitalized in title case
 """,
@@ -102,8 +112,6 @@ genesis = [
     #         "required": ["chart_data_var"]
     #     },
     # },
-
-
     # Already commented 1
     # {
     #     "name": "save_report_pdf",
@@ -155,9 +163,6 @@ genesis = [
     #         "required": ["sensor_type", "location"],
     #     },
     # },
-
-
-
     # Already commented 2
     # {
     #     "name": "get_sensor_status",
@@ -183,28 +188,21 @@ genesis = [
     #         "required": ["sensor_type", "location"],
     #     },
     # },
-    # {
-    #     "name": "get_unit_status",
-    #     "description": "Use to get status of unit or area under each locations",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "unit_name": UNIT_NAME_PARAM,
-    #         },
-    #         "required": ["unit_name"],
-    #     },
-    # },
-
+    {
+        "name": "get_unit_status",
+        "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'",
+        "parameters": {
+            "type": "object",
+            "properties": {"unit_query": {"type": "string"}},
+            "required": ["unit_query"],
+        },
+    },
     {
         "name": "get_sensor_id",
         "description": "Use to get the sensor_id from user's query (eg: Temperature sensor id at unit x)",
         "parameters": {
             "type": "object",
-            "properties": {
-                "sensor_query": {
-                    "type": "string"
-                }
-            },
+            "properties": {"sensor_query": {"type": "string"}},
             "required": ["sensor_query"],
         },
     },
@@ -213,15 +211,10 @@ genesis = [
         "description": "Use to get the unit_id from user's query about a unit (eg: unit x id, b1 cipla id, id of unit b2 ff a)",
         "parameters": {
             "type": "object",
-            "properties": {
-                "unit_query": {
-                    "type": "string"
-                }
-            },
+            "properties": {"unit_query": {"type": "string"}},
             "required": ["unit_query"],
         },
     },
-
     # {
     #     "name": "get_sensor_list",
     #     "description": "Use to get list of sensor that returns list of sensors and their status",# with sensor_type and location information if nothing is provided pass None",
@@ -261,22 +254,26 @@ genesis = [
     #         "properties": {},
     #     },
     # },
-    # {
-    #     "name": "get_landing_page_summary",
-    #     "description": "Use to get Summary for warehouse such as attendance, emergencies, power and metrics out",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {},
-    #     },
-    # },
+    {
+        "name": "get_warehouse_summary",
+        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) such as attendance, emergencies, power and metrics out_of_range information",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "warehouse_query": {
+                    "type": "string"
+                }
+            },
+        },
+    },
 ]
 
 
 def _decode_document(doc: Document) -> str:
-    c_type = doc.metadata.get('content_type')
-    if c_type == 'yaml':
+    c_type = doc.metadata.get("content_type")
+    if c_type == "yaml":
         return yaml.safe_load(doc.page_content)
-    elif c_type == 'json':
+    elif c_type == "json":
         return json.loads(doc.page_content)
 
     return doc.page_content
@@ -287,18 +284,40 @@ class NotFoundError(Exception):
         super().__init__(*args, **kwargs)
         self.details = details
 
-def _find_documents(doc_query: str, search_k: int = 1, **filters) -> List[Document]:
-    LOGGER.info("Document query: \"%s\"" % doc_query)
-    docs : List[Document] = genesisdb.similarity_search(doc_query, k=search_k, filter=filters)
-    LOGGER.debug(f"Got docs: {docs}\n====")
-    return docs
+
+def _find_documents(doc_query: str, search_k: int = 1, max_distance=0.90, **filters) -> List[Document]:
+    '''
+    Parameters:
+      :doc_query - Query to use to search
+      :search_k - How many results to return. Default is a list of 1 item max.
+      :max_distance - How close the distance needs to be to accept. If the distance is larger, then it is rejected.
+    '''
+    docs = []
+    distances = []
+
+    LOGGER.info('Document query: "%s"' % doc_query)
+    docs_and_scores = genesisdb.similarity_search_with_score(
+        doc_query, k=search_k, filter=filters
+    )
+    LOGGER.info(f"Got docs: {docs_and_scores}\n====")
+    for doc, score in filter(lambda x: x[1] <= max_distance, docs_and_scores):
+        docs.append(doc)
+        distances.append(score)
+    LOGGER.debug(f"Docs filtered: {docs}\n====")
+    return docs, distances
 
 
 def get_sensor_id(sensor_query: str):
-    # I put 'sensor_id' because that field is present in the document, so it is more likely to find the correct documents
-    match_docs = _find_documents(f"sensor_id {sensor_query}", type="genesis/sensor") # Find only sensors
+    '''Returns only the sensor id'''
+    match_docs, distances = _find_documents(
+        sensor_query,
+        type="genesis/sensor" # Find only sensors
+    )
+    if len(match_docs) == 0:
+        raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
+    print("Sensor docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
-    return {"sensor_id": doc_content['sensor_id']}
+    return {"sensor_id": doc_content["sensor_id"]}
 
     # (sensor_type: str, location: str):
     # para = {"sensor_type": sensor_type, "location": location}
@@ -315,59 +334,17 @@ def get_sensor_id(sensor_query: str):
     #     raise NotFoundError("Sensor not found (%s at %s)" % (sensor_type, location), details=detail)
 
 
-def _get_nested_or_none(obj, *keys):
-    output = obj
-    try:
-        for key in keys:
-            output = output[key]
-        return output
-    except KeyError:
-        return
-
-def get_sensor_list(format: str = "markdown_list"):
-    response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/sensor/list", params = None
-    )
-    # print(response)
-    if isinstance(response, list):
-        if format == 'markdown_list':
-            return '\n'.join(
-                '- {sensor_name}: {sensor_status}'.format(
-                    # sensor_id=sensor['sensor_id'],
-                    sensor_name=sensor['sensor_name'],
-                    # latest_value=json.dumps(sensor.get('last_value')),
-                    # sensor_type=sensor['sensor_type'],
-                    sensor_status=_get_nested_or_none(sensor, 'sensor_status', 'sensor_health', 'code_name')
-                ) for sensor in response
-            )
-        raise Exception("Unknown format %s" % format)
-    else:
-        raise NotFoundError("No Sensors found")
-
-
-def get_unit_list(location: str = None, format: str = "markdown_list"):
-    response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/unit/list", params=None
-    )
-    print(response)
-    if isinstance(response, list):
-        if format == 'markdown_list':
-            return '\n'.join(
-                '- {unit_name}'.format(
-                    # unit_id=unit['unit_id'],
-                    unit_name=unit['unit_urn'],
-                    # unit_alias=unit['unit_alias']
-                ) for unit in response
-            )
-        raise Exception("Unknown format %s" % format)
-    else:
-        raise NotFoundError("No Unit found")
-
-
 def get_unit_id(unit_query: str):
-    match_docs = _find_documents(f"unit_id {unit_query}", type="genesis/warehouse/unit")
+    '''Returns only the unit id'''
+    match_docs, distances = _find_documents(
+        unit_query,
+        type="genesis/warehouse/unit" # Find only units
+    )
+    if len(match_docs) == 0:
+        raise NotFoundError(f"Unit for query '{unit_query}' not found")
+    print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
-    return {"unit_id": doc_content['unit_id']}
+    return {"unit_id": doc_content["unit_id"]}
     # para = {"unit_name": unit_name}
     # try:
     #     response = api_request.get_api_response(
@@ -380,6 +357,73 @@ def get_unit_id(unit_query: str):
     #     except:
     #         detail = None
     #     raise NotFoundError("Unit not found (%s)" % unit_name, details=detail)
+
+
+def get_warehouse_id(warehouse_query: str):
+    '''Returns only the warehouse(location) id'''
+    match_docs, distances = _find_documents(
+        warehouse_query,
+        type="genesis/warehouse" # Find only warehouses
+    )
+    if len(match_docs) == 0:
+        raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
+    print("Warehouse docs:", match_docs, distances)
+    doc_content = _decode_document(match_docs[0])
+    return {"warehouse_id": doc_content["location_id"]}
+
+
+def _get_nested_or_none(obj, *keys):
+    output = obj
+    try:
+        for key in keys:
+            output = output[key]
+        return output
+    except KeyError:
+        return
+
+
+def get_sensor_list(format: str = "markdown_list"):
+    response = api_request.get_api_response(
+        url=GENESIS_QUERY_PREFIX + "/sensor/list", params=None
+    )
+    # print(response)
+    if isinstance(response, list):
+        if format == "markdown_list":
+            return "\n".join(
+                "- {sensor_name}: {sensor_status}".format(
+                    # sensor_id=sensor['sensor_id'],
+                    sensor_name=sensor["sensor_name"],
+                    # latest_value=json.dumps(sensor.get('last_value')),
+                    # sensor_type=sensor['sensor_type'],
+                    sensor_status=_get_nested_or_none(
+                        sensor, "sensor_status", "sensor_health", "code_name"
+                    ),
+                )
+                for sensor in response
+            )
+        raise Exception("Unknown format %s" % format)
+    else:
+        raise NotFoundError("No Sensors found")
+
+
+def get_unit_list(location: str = None, format: str = "markdown_list"):
+    response = api_request.get_api_response(
+        url=GENESIS_QUERY_PREFIX + "/unit/list", params=None
+    )
+    print(response)
+    if isinstance(response, list):
+        if format == "markdown_list":
+            return "\n".join(
+                "- {unit_name}".format(
+                    # unit_id=unit['unit_id'],
+                    unit_name=unit["unit_urn"],
+                    # unit_alias=unit['unit_alias']
+                )
+                for unit in response
+            )
+        raise Exception("Unknown format %s" % format)
+    else:
+        raise NotFoundError("No Unit found")
 
 
 def generate_chart_data(
@@ -408,28 +452,30 @@ def generate_chart_data(
     except StatusError as e:
         raise Exception("Failed to generate chart: %s" % str(e))
 
+
 def display_chart(chart_data_var: str) -> ChatMessage:
     try:
         chart_data = Storage.storage[chart_data_var]
     except KeyError:
         raise Exception("Need to know whch sensor to generate chart")
 
-    preview_image_url: Optional[str] = chart_data.get('preview_image')
-    interactive_plot: Optional[dict] = chart_data.get('plot_interactive')
+    preview_image_url: Optional[str] = chart_data.get("preview_image")
+    interactive_plot: Optional[dict] = chart_data.get("plot_interactive")
 
     # [SNIP]: "Okay, here is the report plot. You can click [here]({report_url}) to view the interactive report."
     message = dict()
-    message['custom'] = {}
-    message['buttons'] = []
+    message["custom"] = {}
+    message["buttons"] = []
     if preview_image_url:
-        message['image'] = preview_image_url
+        message["image"] = preview_image_url
     if interactive_plot:
-        message['custom']['chart'] = interactive_plot
-        message['buttons'].append({
-            'title': "Download PDF",
-            'payload': 'Download PDF report of the chart'
-        })
-    return ChatMessage.parse_obj(message) # f" url for report : {response['interactive_report_route']}"
+        message["custom"]["chart"] = interactive_plot
+        message["buttons"].append(
+            {"title": "Download PDF", "payload": "Download PDF report of the chart"}
+        )
+    return ChatMessage.parse_obj(
+        message
+    )  # f" url for report : {response['interactive_report_route']}"
 
 
 # TODO
@@ -466,6 +512,7 @@ def get_sensor_status(sensor_type: str, location: str):
     )
     return _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
 
+
 def get_sensor_value(sensor_type: str, location: str):
     sensor_id = get_sensor_id(sensor_type, location)
     para = {"sensor_id": int(sensor_id)}
@@ -474,46 +521,54 @@ def get_sensor_value(sensor_type: str, location: str):
     )
     return {
         "last_value": _get_nested_or_none(response, "sensor_status", "last_value"),
-        "last_timestamp": _get_nested_or_none(response, "sensor_status", "last_timestamp")
+        "last_timestamp": _get_nested_or_none(
+            response, "sensor_status", "last_timestamp"
+        ),
     }
 
-def get_unit_status(unit_name: str):
-    unit_id = get_unit_id(unit_name)
-    para = {"unit_id": unit_id}
+
+def get_unit_status(unit_query: str):
+    unit_id_dict = get_unit_id(unit_query)
+
     response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/unit_status", params=para
+        url=GENESIS_QUERY_PREFIX + "/unit_status", params=unit_id_dict
     )
+
     return _get_nested_or_none(response, "unit_status", "unit_health", "code_name")
 
 
 def get_units_summary():
     response = api_request.get_genesis_response(api="/metrics/warehouse/1", params=None)
-    response_text_summary = ''
-    
-    response_text_summary += '# Warehouse-level units\n'
-    warlvl_sensors = response['wv_unit_summary']
+    response_text_summary = ""
+
+    response_text_summary += "# Warehouse-level units\n"
+    warlvl_sensors = response["wv_unit_summary"]
 
     warlvl_df = pd.DataFrame(warlvl_sensors)
 
     if len(warlvl_df) == 0:
-        return 'No units are present in this warehouse'
+        return "No units are present in this warehouse"
 
-    response_text_summary += "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
+    response_text_summary += (
+        "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
+    )
 
     for lbl, unit_row in warlvl_df.iterrows():
-        name = unit_row['Unit Name']# or ''
+        name = unit_row["Unit Name"]  # or ''
         # if unit_row['Unit Alias'] is not None:
         #     name += '(%s)' % unit_row['Unit Alias']
-        response_text_summary += '`{}`, `{}`, `{}`\n'.format(
+        response_text_summary += "`{}`, `{}`, `{}`\n".format(
             # unit_row['Unit Id'],
             name,
-            unit_row['Value'],
-            unit_row['State']
+            unit_row["Value"],
+            unit_row["State"],
         )
 
     return response_text_summary
 
 
-def get_landing_page_summary():
-    response = api_request.get_genesis_response(api="/locations/1/summary", params=None)
+def get_warehouse_summary(warehouse_query: str):
+    '''Information about the warehouse (attendance, power, etc.)'''
+    warehouse_id_dict = get_warehouse_id(warehouse_query)
+    response = api_request.get_genesis_response(api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary")
     return response

@@ -52,7 +52,7 @@ def get_api_response(url, params):
         raise RequestError(f"Error: {e}")
 
 
-def get_genesis_response(api, params):
+def get_genesis_response(api, params=None):
     try:
         url = GENESIS_URL + api
         response = requests.get(url, headers=GENESIS_HEADER)
