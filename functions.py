@@ -7,7 +7,7 @@ from datetime import datetime
 import api_request
 from api_request import StatusError, RequestError, ChatMessage
 from var_storage import Storage
-from typing import Optional, List, Tuple
+from typing import Optional, List, Tuple, Union
 from operator import itemgetter
 
 
@@ -35,6 +35,9 @@ Any other form will be converted to json and sent to OpenAI and repeat.
 
 LOGGER = logging.getLogger(__name__)
 
+
+MAX_SENSORS_IN_STATUS = 4
+"""How many sensors to give LLM to parse status"""
 
 GENESIS_DATA_PREFIX = "/genesis/data"
 GENESIS_QUERY_PREFIX = "/genesis/query"
@@ -166,7 +169,7 @@ genesis = [
     # Already commented 2
     {
         "name": "get_sensor_status",
-        "description": "Use to get status/state and last reading value of the given sensor/metric. (RH and humidity), (Fire and VESDA) are synonyms. Always show sensor_name",
+        "description": "Use to get status/state and last reading value of the given sensor/metric (can return multiple matches). (RH and humidity), (Fire and VESDA) are synonyms. Always show sensor_name and last value. Add display unit to value when present. Round value up to 2 decimals (if it is a float). Prioritize out sensors to top.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -277,7 +280,7 @@ genesis = [
 ]
 
 
-def _decode_document(doc: Document) -> str:
+def _decode_document(doc: Document) -> Union[str, dict]:
     c_type = doc.metadata.get("content_type")
     if c_type == "yaml":
         return yaml.safe_load(doc.page_content)
@@ -313,6 +316,23 @@ def _find_documents(doc_query: str, search_k: int = 1, max_distance=0.90, **filt
         distances.append(score)
     LOGGER.debug(f"Docs filtered: {docs}\n====")
     return docs, distances
+
+
+def get_sensor_info(sensor_query: str, single_result: bool = True, max_results: int = 999) -> Union[dict, List[dict]]:
+    '''Returns sensor details'''
+    match_docs, distances = _find_documents(
+        sensor_query,
+        search_k=1 if single_result else max_results, # TODO: Does setting to None work?
+        max_distance=0.85,
+        type="genesis/sensor" # Find only sensors
+    )
+    if len(match_docs) == 0:
+        raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
+    print("Sensor docs:", match_docs, distances)
+    if single_result:
+        return _decode_document(match_docs[0])
+    else:
+        return [_decode_document(doc) for doc in match_docs]
 
 
 def get_sensor_id(sensor_query: str, return_name: bool = False):
@@ -525,21 +545,27 @@ def get_summary_of_data(
 
 
 def get_sensor_status(sensor_query: str):
-    sensor_id, sensor_name = itemgetter('sensor_id', 'sensor_name')(get_sensor_id(sensor_query, return_name=True))
+    responses = []
+    for sensor in get_sensor_info(sensor_query, single_result=False, max_results=MAX_SENSORS_IN_STATUS):
+        sensor_id, sensor_name, sensor_measure_unit = itemgetter('sensor_id', 'sensor_given_name', 'sensor_measure_unit')(sensor)
 
-    response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/sensor_status",
-        params={"sensor_id": sensor_id}
-    )
+        LOGGER.info("Fetching status for sensor %s (%d)", sensor_name, sensor_id)
+        response = api_request.get_api_response(
+            url=GENESIS_QUERY_PREFIX + "/sensor_status",
+            params={"sensor_id": sensor_id}
+        )
+        responses.append({
+            "sensor_name": sensor_name,
+            "measure_unit": sensor_measure_unit,
+            "last_value": _get_nested_or_none(response, "sensor_status", "last_value"),
+            "last_timestamp": _get_nested_or_none(
+                response, "sensor_status", "last_timestamp"
+            ),
+            "health_state": _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
+        })
+        LOGGER.info("Got sensor %d (value: %s)", sensor_id, str(_get_nested_or_none(response, "sensor_status", "last_value")))
 
-    return {
-        "sensor_name": sensor_name,
-        "last_value": _get_nested_or_none(response, "sensor_status", "last_value"),
-        "last_timestamp": _get_nested_or_none(
-            response, "sensor_status", "last_timestamp"
-        ),
-        "sensor_health_state": _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
-    }
+    return responses
 
 
 def get_unit_status(unit_query: str):

@@ -198,9 +198,17 @@ class FunctionCallChain:
 PROMPT_FORMAT = """Given the context, fulfill the query below it. Use markdown for output. Give concise, point-wise answer (points starting with -). Don't be descriptive, only provide requested information. Data with timestamp will be in UTC if not specified, convert it to IST.
 Example:
 (for sensor) Query: get me status and last value of verna w1 b2 ff b Humidity
-- Name: B2 FF humidity
+- Name: B2_FF_1_rh
 - Status: NORMAL
-- Last value: 47.69 at 2023-07-17 16:58 IST
+- Last value: 47.69% at 2023-07-17 16:58 IST
+
+Query: what is the rh status in b3 ac
+- Name: B3_AC_1_rh
+  - Status: NORMAL
+  - Last value: 47.69% at 2023-07-17 16:58 IST
+- Name: B3_AC_2_rh
+  - Status: NORMAL
+  - Last value: 59.69% at 2023-07-17 16:58 IST
 
 (for unit) Query: b1 cipla status
 Status: NORMAL
