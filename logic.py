@@ -39,7 +39,7 @@ available_functions = {
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_id": functions.get_unit_id,
     "get_unit_status": functions.get_unit_status,
-    # "get_units_summary": functions.get_units_summary,
+    "get_units_summary": functions.get_units_summary,
     "get_warehouse_summary": functions.get_warehouse_summary,
     # "get_sensor_list": functions.get_sensor_list,
     # "get_unit_list": functions.get_unit_list

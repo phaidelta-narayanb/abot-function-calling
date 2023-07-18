@@ -190,7 +190,7 @@ genesis = [
     # },
     {
         "name": "get_unit_status",
-        "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'",
+        "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'. Show the unit health state and unit_sensors_out_count as well.",
         "parameters": {
             "type": "object",
             "properties": {"unit_query": {"type": "string"}},
@@ -246,17 +246,22 @@ genesis = [
     #         },
     #     },
     # },
-    # {
-    #     "name": "get_units_summary",
-    #     "description": "Use for getting unit summary. Value is count of sensor out of range",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {},
-    #     },
-    # },
+
+    {
+        "name": "get_units_summary",
+        "description": "Use for getting units summary or unit list of a warehouse (eg. Verna warehouse unit status, how is the x warehouse faring?). `value` is count of sensor out of range. Use for individual unit status, count also.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "warehouse_query": {
+                    "type": "string"
+                }
+            },
+        },
+    },
     {
         "name": "get_warehouse_summary",
-        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) such as attendance, emergencies, power and metrics out_of_range information",
+        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `get_units_summary`",
         "parameters": {
             "type": "object",
             "properties": {
@@ -528,17 +533,28 @@ def get_sensor_value(sensor_type: str, location: str):
 
 
 def get_unit_status(unit_query: str):
-    unit_id_dict = get_unit_id(unit_query)
-
-    response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/unit_status", params=unit_id_dict
+    match_docs, distances = _find_documents(
+        unit_query,
+        type="genesis/warehouse/unit" # Find only units
     )
+    if len(match_docs) == 0:
+        raise NotFoundError(f"Unit for query '{unit_query}' not found")
+    print("Unit docs:", match_docs, distances)
+    doc_content = _decode_document(match_docs[0])
+    return doc_content
 
-    return _get_nested_or_none(response, "unit_status", "unit_health", "code_name")
+    # unit_id_dict = get_unit_id(unit_query)
+
+    # response = api_request.get_api_response(
+    #     url=GENESIS_QUERY_PREFIX + "/unit_status", params=unit_id_dict
+    # )
+
+    # return _get_nested_or_none(response, "unit_status", "unit_health", "code_name")
 
 
-def get_units_summary():
-    response = api_request.get_genesis_response(api="/metrics/warehouse/1", params=None)
+def get_units_summary(warehouse_query: str):
+    warehouse_id_dict = get_warehouse_id(warehouse_query)
+    response = api_request.get_genesis_response(api=f"/metrics/warehouse/{warehouse_id_dict['warehouse_id']}")
     response_text_summary = ""
 
     response_text_summary += "# Warehouse-level units\n"
