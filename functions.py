@@ -36,7 +36,7 @@ Any other form will be converted to json and sent to OpenAI and repeat.
 LOGGER = logging.getLogger(__name__)
 
 
-MAX_SENSORS_IN_STATUS = 4
+MAX_SENSORS_IN_STATUS = 1
 """How many sensors to give LLM to parse status"""
 
 GENESIS_DATA_PREFIX = "/genesis/data"
