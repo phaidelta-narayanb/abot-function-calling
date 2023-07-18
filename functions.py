@@ -264,7 +264,7 @@ genesis = [
     },
     {
         "name": "get_warehouse_summary",
-        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `get_units_summary`",
+        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `get_units_summary`. Show unit's alias in parenthesis whenever present.",
         "parameters": {
             "type": "object",
             "properties": {
