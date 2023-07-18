@@ -369,6 +369,7 @@ def get_unit_id(unit_query: str):
     '''Returns only the unit id'''
     match_docs, distances = _find_documents(
         unit_query,
+        max_distance=0.7,
         type="genesis/warehouse/unit" # Find only units
     )
     if len(match_docs) == 0:
@@ -571,6 +572,7 @@ def get_sensor_status(sensor_query: str):
 def get_unit_status(unit_query: str):
     match_docs, distances = _find_documents(
         unit_query,
+        max_distance=0.7,
         type="genesis/warehouse/unit" # Find only units
     )
     if len(match_docs) == 0:
