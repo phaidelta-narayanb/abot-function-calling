@@ -164,18 +164,21 @@ genesis = [
     #     },
     # },
     # Already commented 2
-    # {
-    #     "name": "get_sensor_status",
-    #     "description": "Use to get Status/State of specific sensor or metric",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
+    {
+        "name": "get_sensor_status",
+        "description": "Use to get status/state and last reading value of the given sensor/metric. (RH and humidity), (Fire and VESDA) are synonyms. Always show sensor_name",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sensor_query": {
+                    "type": "string"
+                }
+                # "sensor_type": SENSOR_TYPE_PARAM,
+                # "location": UNIT_NAME_PARAM,
+            },
+            "required": ["sensor_type", "location"],
+        },
+    },
     # {
     #     "name": "get_sensor_value",
     #     "description": "Use to get the value or last known reading of specific sensor or metric",
@@ -190,7 +193,7 @@ genesis = [
     # },
     {
         "name": "get_unit_status",
-        "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'. Show the unit health state and unit_sensors_out_count as well.",
+        "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'. It returns everything relating to the given unit. Show the unit_health_state and unit_sensors_out_count when nothing specific is requested.",
         "parameters": {
             "type": "object",
             "properties": {"unit_query": {"type": "string"}},
@@ -312,7 +315,7 @@ def _find_documents(doc_query: str, search_k: int = 1, max_distance=0.90, **filt
     return docs, distances
 
 
-def get_sensor_id(sensor_query: str):
+def get_sensor_id(sensor_query: str, return_name: bool = False):
     '''Returns only the sensor id'''
     match_docs, distances = _find_documents(
         sensor_query,
@@ -322,7 +325,10 @@ def get_sensor_id(sensor_query: str):
         raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
     print("Sensor docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
-    return {"sensor_id": doc_content["sensor_id"]}
+    response = {"sensor_id": doc_content["sensor_id"]}
+    if return_name:
+        response['sensor_name'] = doc_content["sensor_given_name"]
+    return response
 
     # (sensor_type: str, location: str):
     # para = {"sensor_type": sensor_type, "location": location}
@@ -509,26 +515,30 @@ def get_summary_of_data(
     return {"data": response["data"]}
 
 
-def get_sensor_status(sensor_type: str, location: str):
-    sensor_id = get_sensor_id(sensor_type, location)
-    para = {"sensor_id": int(sensor_id)}
-    response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/sensor_status", params=para
-    )
-    return _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
+# def get_sensor_status(sensor_type: str, location: str):
+#     sensor_id = get_sensor_id(sensor_type, location)
+#     para = {"sensor_id": int(sensor_id)}
+#     response = api_request.get_api_response(
+#         url=GENESIS_QUERY_PREFIX + "/sensor_status", params=para
+#     )
+#     return _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
 
 
-def get_sensor_value(sensor_type: str, location: str):
-    sensor_id = get_sensor_id(sensor_type, location)
-    para = {"sensor_id": int(sensor_id)}
+def get_sensor_status(sensor_query: str):
+    sensor_id, sensor_name = itemgetter('sensor_id', 'sensor_name')(get_sensor_id(sensor_query, return_name=True))
+
     response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/sensor_status", params=para
+        url=GENESIS_QUERY_PREFIX + "/sensor_status",
+        params={"sensor_id": sensor_id}
     )
+
     return {
+        "sensor_name": sensor_name,
         "last_value": _get_nested_or_none(response, "sensor_status", "last_value"),
         "last_timestamp": _get_nested_or_none(
             response, "sensor_status", "last_timestamp"
         ),
+        "sensor_health_state": _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
     }
 
 
@@ -541,7 +551,7 @@ def get_unit_status(unit_query: str):
         raise NotFoundError(f"Unit for query '{unit_query}' not found")
     print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
-    return doc_content
+    return doc_content # NOTE: This data isn't from LIVE DB!
 
     # unit_id_dict = get_unit_id(unit_query)
 

@@ -34,8 +34,8 @@ available_functions = {
     # "display_chart": functions.display_chart,
     # "save_report_pdf": functions.save_report_pdf,
     # "get_summary_of_data": functions.get_summary_of_data,
-    # "get_sensor_status": functions.get_sensor_status,
-    # "get_sensor_value": functions.get_sensor_value,
+    "get_sensor_status": functions.get_sensor_status,
+    ## "get_sensor_value": functions.get_sensor_value,
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_id": functions.get_unit_id,
     "get_unit_status": functions.get_unit_status,
@@ -197,11 +197,12 @@ class FunctionCallChain:
 
 PROMPT_FORMAT = """Given the context, fulfill the query below it. Use markdown for output. Give concise, point-wise answer (points starting with -). Don't be descriptive, only provide requested information. Data with timestamp will be in UTC if not specified, convert it to IST.
 Example:
-Query: get me status and last value of verna w1 b2 ff b Humidity
+(for sensor) Query: get me status and last value of verna w1 b2 ff b Humidity
+- Name: B2 FF humidity
 - Status: NORMAL
 - Last value: 47.69 at 2023-07-17 16:58 IST
 
-Query: b1 cipla status
+(for unit) Query: b1 cipla status
 Status: NORMAL
 
 ---
