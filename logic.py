@@ -156,7 +156,7 @@ class FunctionCallChain:
     def _run(self, text):
         if isinstance(text, dict):
             text = text['input']
-        self._history = []
+        # self._history = []
         prompt = self._prompt.format(
             context=f"Current time: {datetime.now(tz=timezone.utc).isoformat()}",
             input=text
@@ -171,7 +171,8 @@ class FunctionCallChain:
                 response = self.call_openai_completion()
         except Exception as e:
             return ChatMessage(text="An error occured processing the request:\n> {}\n\nPlease report this issue to the PhAIdelta admin.".format(str(e)))
-
+        self._history = self._history[-5:]
+        
         if isinstance(response, ChatMessage):
             return response
         return ChatMessage.parse_obj(response)
