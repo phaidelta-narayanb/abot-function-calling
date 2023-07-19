@@ -41,7 +41,7 @@ available_functions = {
     "get_unit_status": functions.get_unit_status,
     "get_units_summary": functions.get_units_summary,
     "get_warehouse_summary": functions.get_warehouse_summary,
-    # "get_sensor_list": functions.get_sensor_list,
+    "get_sensor_list": functions.get_sensor_list,
     # "get_unit_list": functions.get_unit_list
 
 }  
