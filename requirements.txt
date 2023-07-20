@@ -6,3 +6,4 @@ pgvector
 pandas
 psycopg2
 pyyaml
+requests-cache

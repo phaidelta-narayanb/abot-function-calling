@@ -30,7 +30,9 @@ class ChatMessage(BaseModel):
     custom: Optional[Dict[str, Any]] = None
 
     class Config:
-        extra = Extra.allow
+        extra = Extra.ignore
+        exclude_unset = False
+        exclude_none = False
 
 
 def get_api_response(url, params):

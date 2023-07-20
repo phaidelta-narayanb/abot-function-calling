@@ -1,8 +1,11 @@
 
+
+import json
 import logging
 logging.basicConfig(level=logging.INFO)
 
 import logic
+from api_request import ChatMessage
 
 
 if __name__ == "__main__":
@@ -13,9 +16,10 @@ if __name__ == "__main__":
         if len(text_input) == 0:
             continue
 
-        output = logic.chain._run(text_input)
+        output = logic.chain(text_input)
+        msg = ChatMessage.parse_obj(json.loads(output['output']))
 
-        if output.text:
-            print("ABOT:", output.text)
+        if msg.text:
+            print("ABOT:", msg.text)
         else:
-            print("ABOT:", output)
+            print("ABOT:", msg)
