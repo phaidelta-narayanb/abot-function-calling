@@ -87,7 +87,7 @@ class FunctionCallChain(ConversationChain):
 
         try:
             for iteration in range(MAX_QUERY_ITERS):
-                LOGGER.debug("Going through iteration %d", iteration)
+                LOGGER.info("Going through iteration %d", iteration)
 
                 # Run LLM with all messages
                 llm_result = self.execute_user_prompt(
@@ -134,6 +134,7 @@ class FunctionCallChain(ConversationChain):
                 **user_input_without_memory,
                 self.memory.memory_variables[0]: user_input[self.memory.memory_variables[0]] + intermediate_messages
             }
+        LOGGER.info("Execute user message: %s", str(user_input))
         prompt_text = [
             self.prompt.format_prompt(**user_input)
         ]  # Prompt messages for "input" key
