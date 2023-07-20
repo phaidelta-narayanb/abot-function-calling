@@ -227,6 +227,7 @@ class FunctionCallChain(ConversationChain):
                 or len(response_message.content) > 0
             ):
                 # Simple reply from the AI
+                LOGGER.info("GPT direct reply: %s", response_message.content)
                 return ChatMessage(text=response_message.content)
             return response_message
 
