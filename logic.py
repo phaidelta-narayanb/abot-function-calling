@@ -275,13 +275,15 @@ Status: NORMAL
 ---
 Context:
 Current time: {current_time}
+"Location" is same as "Warehouse"
+Use "RH" as parameter when "humidity" is needed.
 """,
                 template_format="f-string",
                 partial_variables={"current_time": _get_time},
             )
         ),
         MessagesPlaceholder(variable_name="chat_history"),
-        HumanMessagePromptTemplate.from_template("{input}"),
+        HumanMessagePromptTemplate.from_template("Query: {input}"),
     ]
 )
 
