@@ -17,9 +17,6 @@ if __name__ == "__main__":
             continue
 
         output = logic.chain(text_input)
-        msg = ChatMessage.parse_obj(json.loads(output['output']))
+        # msg = ChatMessage.parse_obj(json.loads(output['output']))
 
-        if msg.text:
-            print("ABOT:", msg.text)
-        else:
-            print("ABOT:", msg)
+        print("ABOT:", output)
