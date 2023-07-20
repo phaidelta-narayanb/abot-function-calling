@@ -19,4 +19,4 @@ if __name__ == "__main__":
         output = logic.chain(text_input)
         # msg = ChatMessage.parse_obj(json.loads(output['output']))
 
-        print("ABOT:", output)
+        print("ABOT:", output['output'])
