@@ -34,6 +34,9 @@ import functions
 from var_storage import Storage
 from api_request import ChatMessage
 
+
+logging.basicConfig(level=logging.INFO)
+
 # from functions import genesis, get_chart_data, save_report_pdf, get_summary_of_data
 
 LOGGER = logging.getLogger(__name__)
