@@ -585,7 +585,7 @@ def get_unit_status(unit_query: str):
         raise NotFoundError(f"Unit for query '{unit_query}' not found")
     print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
-    return doc_content # NOTE: This data isn't from LIVE DB!
+    return doc_content # NOTE: This data ISN'T from LIVE DB!
 
     # unit_id_dict = get_unit_id(unit_query)
 

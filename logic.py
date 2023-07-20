@@ -7,7 +7,7 @@ import json
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List, Union, Callable
 
-from pydantic import Extra, Field, root_validator
+from pydantic import Extra, Field, root_validator, ValidationError
 
 from langchain.chat_models.base import BaseChatModel
 from langchain.chat_models.openai import ChatOpenAI
@@ -87,6 +87,9 @@ class FunctionCallChain(ConversationChain):
     ) -> Dict[str, str]:
         result = ChatMessage()
         intermediate_messages = []
+        parsed_result = None
+
+        LOGGER.info("User message: %s", str(inputs.get(self.input_key)))
 
         try:
             for iteration in range(MAX_QUERY_ITERS):
@@ -101,7 +104,9 @@ class FunctionCallChain(ConversationChain):
                 parsed_result = self.create_output(llm_result, intermediate_messages)
 
                 if parsed_result is not CONTINUE:
+                    result = parsed_result
                     break
+
                 if parsed_result is None:
                     LOGGER.warning(
                         "The user prompt '%s' resulted in incorrect AI response.\nResponse:\n%s\n----",
@@ -109,10 +114,9 @@ class FunctionCallChain(ConversationChain):
                     )
                     break
             # Did the function return CONTINUE even after finishing the loop?
-            if parsed_result == CONTINUE:
-                result = ChatMessage(text="Error: Too many iterations")
             else:
-                result = parsed_result
+                if parsed_result == CONTINUE:
+                    result = ChatMessage(text="Error: Too many iterations")
         except Exception as e:
             LOGGER.exception("Uncaught exception when running user prompt:", exc_info=e)
             result = ChatMessage(
@@ -120,6 +124,15 @@ class FunctionCallChain(ConversationChain):
                     type(e).__name__, str(e)
                 )
             )
+
+        if not isinstance(result, ChatMessage):
+            try:
+                result = ChatMessage.parse_obj(result)
+            except (ValidationError, Exception):
+                try:
+                    result = ChatMessage(text=json.dumps(result))
+                except TypeError:
+                    result = ChatMessage(text=str(result))
 
         return {self.output_key: result.json()}
 
@@ -137,7 +150,7 @@ class FunctionCallChain(ConversationChain):
                 **user_input_without_memory,
                 self.memory.memory_variables[0]: user_input[self.memory.memory_variables[0]] + intermediate_messages
             }
-        LOGGER.info("Execute user message: %s", str(user_input))
+        LOGGER.debug("Execute user message input: %s", str(user_input))
         prompt_text = [
             self.prompt.format_prompt(**user_input)
         ]  # Prompt messages for "input" key
