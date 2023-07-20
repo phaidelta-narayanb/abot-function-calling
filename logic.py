@@ -134,6 +134,8 @@ class FunctionCallChain(ConversationChain):
                 except TypeError:
                     result = ChatMessage(text=str(result))
 
+        # TODO: multiple output key or multiple messages with an object id to indicate different object
+
         return {self.output_key: result.text}
 
     def execute_user_prompt(
@@ -175,6 +177,7 @@ class FunctionCallChain(ConversationChain):
                 try:
                     function_args = json.loads(fn_call["arguments"])
                 except json.decoder.JSONDecodeError:
+                    LOGGER.warning("GPT provided arguments to function %s, which are not in proper JSON format: %s", function_name, str(fn_call["arguments"]))
                     intermediate_messages.append(
                         FunctionMessage(
                             name=function_name,
@@ -186,6 +189,7 @@ class FunctionCallChain(ConversationChain):
                 try:
                     fuction_to_call = self.functions_map[function_name]
                 except KeyError:
+                    LOGGER.warning("GPT tried to call function %s, which does not exist", function_name)
                     intermediate_messages.append(
                         FunctionMessage(
                             name=function_name,
@@ -198,8 +202,9 @@ class FunctionCallChain(ConversationChain):
                     with self._storage:
                         function_response = fuction_to_call(**function_args)
                 except TypeError as e:
+                    LOGGER.warning("GPT called function %s with incorrect arguments: %s", function_name, str(function_args))
                     intermediate_messages.append(
-                        FunctionMessage(name=function_name, content=str(e))
+                        FunctionMessage(name=function_name, content={"error": str(e)})
                     )
                     return CONTINUE
                 except Exception as e:
@@ -248,7 +253,7 @@ PROMPT_FORMAT = ChatPromptTemplate.from_messages(
     [
         SystemMessagePromptTemplate(
             prompt=PromptTemplate.from_template(
-                """Given the context, fulfill the query below it. Use markdown for output. Give concise, point-wise answer (points starting with -). Don't be descriptive, only provide requested information. Data with timestamp will be in UTC if not specified, convert it to IST.
+                """Given the context, fulfill the query below it. Use markdown for output. Give concise, point-wise answer (points starting with -). Don't be descriptive, only provide requested information. Data with timestamp will be in UTC if not specified, convert it to IST. If an error occurs in function, ask user to clarify if needed. If information is not found, say it is not available.
 Example:
 (for sensor) Query: get me status and last value of verna w1 b2 ff b Humidity
 - Name: B2_FF_1_rh
