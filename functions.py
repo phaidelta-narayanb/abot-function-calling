@@ -223,7 +223,7 @@ genesis = [
     },
     {
         "name": "get_sensor_list",
-        "description": "Use to get list of sensor information it returns list of all sensor information like ",
+        "description": "Use to get list of sensor information. It returns list of all sensor information",
         "parameters": {
             "type": "object",
             "properties": {"sensor_query": {"type": "string"}},
@@ -409,7 +409,7 @@ def _get_nested_or_none(obj, *keys):
 
 def get_sensor_list(sensor_query :str):
     responses = []
-    for sensor in get_sensor_info(sensor_query=sensor_query, single_result=False,max_results=20):
+    for sensor in get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=20):
         sensor_id,sensor_name, sensor_measure_unit, sensor_value, sensor_health = itemgetter('sensor_id', 'sensor_given_name', 'sensor_measure_unit','sensor_value','sensor_health_state')(sensor)
 
         LOGGER.info("Fetching list of all sensors")
@@ -558,13 +558,10 @@ def get_summary_of_data(
 
 
 def get_sensor_status(sensor_query: str):
-    print(sensor_query)
     responses = []
-    sensor_list = get_sensor_info(sensor_query="list all sensor ", single_result=False, max_results=MAX_SENSORS_IN_STATUS)
-    print(sensor_list)
+    sensor_list = get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=MAX_SENSORS_IN_STATUS)
     for sensor in sensor_list:
         sensor_id, sensor_name, sensor_measure_unit, sensor_health, sensor_value = itemgetter('sensor_id', 'sensor_given_name', 'sensor_measure_unit','sensor_health_state','sensor_value')(sensor)
-        print(sensor)
 
         LOGGER.info("Fetching status for sensor %s (%d)", sensor_name, sensor_id)
         responses.append({
