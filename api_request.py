@@ -31,8 +31,8 @@ class ChatMessage(BaseModel):
 
     class Config:
         extra = Extra.ignore
-        exclude_unset = False
-        exclude_none = False
+        exclude_unset = True
+        exclude_none = True
 
 
 def get_api_response(url, params):

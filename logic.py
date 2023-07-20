@@ -46,10 +46,10 @@ openai.api_key = os.getenv("OPENAI_API_KEY")
 CONTINUE = object()
 """Indicates a message needs more passes through the LLM"""
 
-MAX_QUERY_ITERS = 3
+MAX_QUERY_ITERS = 5
 """How many times maximum to keep calling LLM till end is reached"""
 
-CHAT_HISTORY_WINDOW_SIZE = 5
+CHAT_HISTORY_WINDOW_SIZE = 6
 """How many 'Human' and 'AI' messages to keep for context """
 
 
@@ -126,7 +126,6 @@ class FunctionCallChain(ConversationChain):
         intermediate_messages: List,
         run_manager: Optional[CallbackManagerForChainRun] = None,
     ):
-        # TODO: Not required to store function output, so may be removed.
         if user_input.get(self.memory.memory_variables[0]) is not None:
             # Extend with intermediary chat messages
             user_input_without_memory = {**user_input}
