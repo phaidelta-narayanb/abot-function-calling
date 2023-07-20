@@ -134,7 +134,7 @@ class FunctionCallChain(ConversationChain):
                 except TypeError:
                     result = ChatMessage(text=str(result))
 
-        return {self.output_key: result.json()}
+        return {self.output_key: result.text}
 
     def execute_user_prompt(
         self,
