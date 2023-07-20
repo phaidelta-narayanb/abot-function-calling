@@ -179,7 +179,8 @@ genesis = [
                 # "sensor_type": SENSOR_TYPE_PARAM,
                 # "location": UNIT_NAME_PARAM,
             },
-            "required": ["sensor_type", "location"],
+            "required": ["sensor_query"],
+            # "required": ["sensor_type", "location"],
         },
     },
     # {
@@ -256,6 +257,7 @@ genesis = [
                     "type": "string"
                 }
             },
+            "required": ["warehouse_query"],
         },
     },
     {
@@ -268,6 +270,7 @@ genesis = [
                     "type": "string"
                 }
             },
+            "required": ["warehouse_query"],
         },
     },
 ]
