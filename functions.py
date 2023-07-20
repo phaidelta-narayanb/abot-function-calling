@@ -412,10 +412,10 @@ def _get_nested_or_none(obj, *keys):
 
 def get_sensor_list(sensor_query :str):
     responses = []
+    LOGGER.info("Fetching list of all sensors")
     for sensor in get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=20):
         sensor_id,sensor_name, sensor_measure_unit, sensor_value, sensor_health = itemgetter('sensor_id', 'sensor_given_name', 'sensor_measure_unit','sensor_value','sensor_health_state')(sensor)
 
-        LOGGER.info("Fetching list of all sensors")
         responses.append({
             "sensor_id" : sensor_id,
             "sensor_name" : sensor_name,
