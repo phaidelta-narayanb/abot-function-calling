@@ -152,7 +152,7 @@ class FunctionCallChain(ConversationChain):
                 **user_input_without_memory,
                 self.memory.memory_variables[0]: user_input[self.memory.memory_variables[0]] + intermediate_messages
             }
-        LOGGER.input("Execute user message input: %s", str(user_input))
+        LOGGER.info("Execute user message input: %s", str(user_input))
         prompt_text = [
             self.prompt.format_prompt(**user_input)
         ]  # Prompt messages for "input" key
