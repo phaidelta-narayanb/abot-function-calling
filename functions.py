@@ -77,82 +77,80 @@ Example:
 }
 
 genesis = [
-        # {
-        #     "name": "generate_chart_data",
-        #     "description": "Use to plot chart for data for a given time frame. Returns name of variable used to store chart data",
-        #     "parameters": {
-        #         "type": "object",
-        #         "properties": {
-        #             "sensor_type": SENSOR_TYPE_PARAM,
-        #             "location": UNIT_NAME_PARAM,
-        #             "agg_range": {
-        #                 "type": "string",
-        #                 "enum": ["15", "30", "1 day"],
-        #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-        #             },
-        #             "time_from": {
-        #                 "type": "string",
-        #                 "description": "oldest timestamp from user in iso8601 format",
-        #             },
-        #             "time_to": {
-        #                 "type": "string",
-        #                 "description": "latest timestamp from user in iso8601 format",
-        #             },
-        #         },
-        #         "required": ["sensor_type", "location"],
-        #     },
-        # },
-        # {
-        #     "name": "display_chart",
-        #     "description": "Use to display chart generated and data stored in a variable. Requires name of variable previously used by generating chart",
-        #     "parameters": {
-        #         "type": "object",
-        #         "properties": {
-        #             "chart_data_var": {
-        #                 "type": "string"
-        #             }
-        #         },
-        #         "required": ["chart_data_var"]
-        #     },
-        # },
-        # Already commented 1
-        # {
-        #     "name": "save_report_pdf",
-        #     "description": "Use to save data for given time frame",
-        #     "parameters": {
-        #         "type": "object",
-        #         "properties": {
-        #             "sensor_type": SENSOR_TYPE_PARAM,
-        #             "location": UNIT_NAME_PARAM,
-        #             "agg_range": {
-        #                 "type": "string",
-        #                 "enum": ["15", "30", "1 day"],
-        #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-        #             },
-        #             "time_from": {
-        #                 "type": "string",
-        #                 "description": "oldest timestamp from user in iso8601 format",
-        #             },
-        #             "time_to": {
-        #                 "type": "string",
-        #                 "description": "latest timestamp from user in iso8601 format",
-        #             },
-        #         },
-        #         "required": ["sensor_type", "location"],
-        #     },
-        # },
+    # {
+    #     "name": "generate_chart_data",
+    #     "description": "Use to plot chart for data for a given time frame. Returns name of variable used to store chart data",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #             "agg_range": {
+    #                 "type": "string",
+    #                 "enum": ["15", "30", "1 day"],
+    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+    #             },
+    #             "time_from": {
+    #                 "type": "string",
+    #                 "description": "oldest timestamp from user in iso8601 format",
+    #             },
+    #             "time_to": {
+    #                 "type": "string",
+    #                 "description": "latest timestamp from user in iso8601 format",
+    #             },
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
+    # {
+    #     "name": "display_chart",
+    #     "description": "Use to display chart generated and data stored in a variable. Requires name of variable previously used by generating chart",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "chart_data_var": {
+    #                 "type": "string"
+    #             }
+    #         },
+    #         "required": ["chart_data_var"]
+    #     },
+    # },
+    # Already commented 1
+    # {
+    #     "name": "save_report_pdf",
+    #     "description": "Use to save data for given time frame",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #             "agg_range": {
+    #                 "type": "string",
+    #                 "enum": ["15", "30", "1 day"],
+    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+    #             },
+    #             "time_from": {
+    #                 "type": "string",
+    #                 "description": "oldest timestamp from user in iso8601 format",
+    #             },
+    #             "time_to": {
+    #                 "type": "string",
+    #                 "description": "latest timestamp from user in iso8601 format",
+    #             },
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
     {
         "name": "get_summary_of_data",
         "description": "Use to summary of data for given time frame",
         "parameters": {
             "type": "object",
             "properties": {
-                "sensor_query": {
-                    "type": "string"
-                },
+                "sensor_query": {"type": "string"},
                 "method": {
                     "type": "string",
-                    "enum": ["Max", "Min", "AVG","STAUS","SUMMARY"],
+                    "enum": ["Max", "Min", "AVG", "STAUS", "SUMMARY"],
                     "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
                 },
                 "time_from": {
@@ -165,7 +163,7 @@ genesis = [
                 },
                 "agg_period": {
                     "type": "string",
-                    "enum": ["15M", "30M", "1H", "1D"] ,
+                    "enum": ["15M", "30M", "1H", "1D"],
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
                 },
             },
@@ -179,9 +177,7 @@ genesis = [
         "parameters": {
             "type": "object",
             "properties": {
-                "sensor_query": {
-                    "type": "string"
-                }
+                "sensor_query": {"type": "string"}
                 # "sensor_type": SENSOR_TYPE_PARAM,
                 # "location": UNIT_NAME_PARAM,
             },
@@ -189,18 +185,18 @@ genesis = [
             # "required": ["sensor_type", "location"],
         },
     },
-        # {
-        #     "name": "get_sensor_value",
-        #     "description": "Use to get the value or last known reading of specific sensor or metric",
-        #     "parameters": {
-        #         "type": "object",
-        #         "properties": {
-        #             "sensor_type": SENSOR_TYPE_PARAM,
-        #             "location": UNIT_NAME_PARAM,
-        #         },
-        #         "required": ["sensor_type", "location"],
-        #     },
-        # },
+    # {
+    #     "name": "get_sensor_value",
+    #     "description": "Use to get the value or last known reading of specific sensor or metric",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
     {
         "name": "get_unit_status",
         "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'. It returns everything relating to the given unit. Show the unit_health_state and unit_sensors_out_count when nothing specific is requested.",
@@ -237,32 +233,27 @@ genesis = [
             "required": ["sensor_query"],
         },
     },
-        # {
-        #     "name": "get_unit_list",
-        #     "description": "Use to get list of unit with location information if nothing is provided pass None.",
-        #     "parameters": {
-        #         "type": "object",
-        #         "properties": {
-        #             "location": UNIT_NAME_PARAM,
-        #             "format": {
-        #                 "type": "string",
-        #                 "enum": ["markdown_list"],
-        #                 "description": "Format of output to generate. markdown_list will give an item every line with identifier, name and alias"
-        #             }
-        #         },
-        #     },
-        # },
-
+    # {
+    #     "name": "get_unit_list",
+    #     "description": "Use to get list of unit with location information if nothing is provided pass None.",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "location": UNIT_NAME_PARAM,
+    #             "format": {
+    #                 "type": "string",
+    #                 "enum": ["markdown_list"],
+    #                 "description": "Format of output to generate. markdown_list will give an item every line with identifier, name and alias"
+    #             }
+    #         },
+    #     },
+    # },
     {
         "name": "get_units_summary",
         "description": "Use for getting units summary or unit list of a warehouse (eg. Verna warehouse unit status, how is the x warehouse faring?). `value` is count of sensor out of range. Use for individual unit status, count also.",
         "parameters": {
             "type": "object",
-            "properties": {
-                "warehouse_query": {
-                    "type": "string"
-                }
-            },
+            "properties": {"warehouse_query": {"type": "string"}},
             "required": ["warehouse_query"],
         },
     },
@@ -271,11 +262,7 @@ genesis = [
         "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `get_units_summary`. Show unit's alias in parenthesis whenever present.",
         "parameters": {
             "type": "object",
-            "properties": {
-                "warehouse_query": {
-                    "type": "string"
-                }
-            },
+            "properties": {"warehouse_query": {"type": "string"}},
             "required": ["warehouse_query"],
         },
     },
@@ -298,13 +285,15 @@ class NotFoundError(Exception):
         self.details = details
 
 
-def _find_documents(doc_query: str, search_k: int = 1, max_distance=0.90, **filters) -> List[Document]:
-    '''
+def _find_documents(
+    doc_query: str, search_k: int = 1, max_distance=0.90, **filters
+) -> List[Document]:
+    """
     Parameters:
       :doc_query - Query to use to search
       :search_k - How many results to return. Default is a list of 1 item max.
       :max_distance - How close the distance needs to be to accept. If the distance is larger, then it is rejected.
-    '''
+    """
     docs = []
     distances = []
 
@@ -320,13 +309,17 @@ def _find_documents(doc_query: str, search_k: int = 1, max_distance=0.90, **filt
     return docs, distances
 
 
-def get_sensor_info(sensor_query: str, single_result: bool = True, max_results: int = 999) -> Union[dict, List[dict]]:
-    '''Returns sensor details'''
+def get_sensor_info(
+    sensor_query: str, single_result: bool = True, max_results: int = 999
+) -> Union[dict, List[dict]]:
+    """Returns sensor details"""
     match_docs, distances = _find_documents(
         sensor_query,
-        search_k=1 if single_result else max_results, # TODO: Does setting to None work?
+        search_k=1
+        if single_result
+        else max_results,  # TODO: Does setting to None work?
         max_distance=0.85,
-        type="genesis/sensor" # Find only sensors
+        type="genesis/sensor",  # Find only sensors
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
@@ -338,10 +331,9 @@ def get_sensor_info(sensor_query: str, single_result: bool = True, max_results: 
 
 
 def get_sensor_id(sensor_query: str, return_name: bool = False):
-    '''Returns only the sensor id'''
+    """Returns only the sensor id"""
     match_docs, distances = _find_documents(
-        sensor_query,
-        type="genesis/sensor" # Find only sensors
+        sensor_query, type="genesis/sensor"  # Find only sensors
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
@@ -349,7 +341,7 @@ def get_sensor_id(sensor_query: str, return_name: bool = False):
     doc_content = _decode_document(match_docs[0])
     response = {"sensor_id": doc_content["sensor_id"]}
     if return_name:
-        response['sensor_name'] = doc_content["sensor_given_name"]
+        response["sensor_name"] = doc_content["sensor_given_name"]
     return response
 
     # (sensor_type: str, location: str):
@@ -368,11 +360,9 @@ def get_sensor_id(sensor_query: str, return_name: bool = False):
 
 
 def get_unit_id(unit_query: str):
-    '''Returns only the unit id'''
+    """Returns only the unit id"""
     match_docs, distances = _find_documents(
-        unit_query,
-        max_distance=0.7,
-        type="genesis/warehouse/unit" # Find only units
+        unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Unit for query '{unit_query}' not found")
@@ -394,10 +384,9 @@ def get_unit_id(unit_query: str):
 
 
 def get_warehouse_id(warehouse_query: str):
-    '''Returns only the warehouse(location) id'''
+    """Returns only the warehouse(location) id"""
     match_docs, distances = _find_documents(
-        warehouse_query,
-        type="genesis/warehouse" # Find only warehouses
+        warehouse_query, type="genesis/warehouse"  # Find only warehouses
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
@@ -416,25 +405,39 @@ def _get_nested_or_none(obj, *keys):
         return
 
 
-def get_sensor_list(sensor_query :str):
+def get_sensor_list(sensor_query: str):
     responses = []
     LOGGER.info("Fetching list of all sensors")
-    for sensor in get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=20):
-        sensor_id,sensor_name, sensor_measure_unit, sensor_value, sensor_health = itemgetter('sensor_id', 'sensor_given_name', 'sensor_measure_unit','sensor_value','sensor_health_state')(sensor)
+    for sensor in get_sensor_info(
+        sensor_query=sensor_query, single_result=False, max_results=20
+    ):
+        (
+            sensor_id,
+            sensor_name,
+            sensor_measure_unit,
+            sensor_value,
+            sensor_health,
+        ) = itemgetter(
+            "sensor_id",
+            "sensor_given_name",
+            "sensor_measure_unit",
+            "sensor_value",
+            "sensor_health_state",
+        )(
+            sensor
+        )
 
-        responses.append({
-            "sensor_id" : sensor_id,
-            "sensor_name" : sensor_name,
-            "measure_unit": sensor_measure_unit,
-            "last_value": sensor_value, 
-            "health_state" :sensor_health
-        })
+        responses.append(
+            {
+                "sensor_id": sensor_id,
+                "sensor_name": sensor_name,
+                "measure_unit": sensor_measure_unit,
+                "last_value": sensor_value,
+                "health_state": sensor_health,
+            }
+        )
         LOGGER.info("Got sensor %d info", sensor_id)
     return responses
-
-
-
-
 
     # response = api_request.get_api_response(
     #     url=GENESIS_QUERY_PREFIX + "/sensor/list", params=None
@@ -545,40 +548,39 @@ def save_report_pdf(
 
 # TODO: get_summary_of_data in function list above, same. Check parameters, and required field
 
+
 def get_summary_of_data(
     sensor_query: str,
     method: str,
     time_from: str = None,
     time_to: str = None,
-    agg_period: str = '15M' # Make it ENUM
+    agg_period: str = "15M",  # Make it ENUM
 ):
-    sensor_id_dict = get_sensor_id(sensor_query) # sensor_id_dict['sensor_id']
+    sensor_id_dict = get_sensor_id(sensor_query)  # sensor_id_dict['sensor_id']
     para = {
         # "sensor_id": sensor_id_dict['sensor_id'],
         "start_time": time_from,
         "end_time": time_to,
-        "interval": agg_period
+        "interval": agg_period,
     }
 
-    
-    response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
+    response = api_request.get_genesis_response(
+        api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
+    )
 
-    data = response['dataset']
+    data = response["dataset"]
 
     df = pd.DataFrame.from_dict(data)
-    df = df[['x', 'y', 'state']]
-    df = df.rename(columns={'x': 'timestamp', 'y': 'value', 'state': 'status'})
+    df = df[["x", "y", "state"]]
+    df = df.rename(columns={"x": "timestamp", "y": "value", "state": "status"})
 
     function = {
-        "Max" : df['value'].max(),
-        "Min" : df['value'].min(),
-        "AVG" : df['value'].mean()
+        "Max": df["value"].max(),
+        "Min": df["value"].min(),
+        "AVG": df["value"].mean(),
     }
 
-
     return function[method]
-
-
 
     # TODO: Call genesis data api from metric id    /api/history/33
 
@@ -603,17 +605,37 @@ def get_summary_of_data(
 
 def get_sensor_status(sensor_query: str):
     responses = []
-    sensor_list = get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=MAX_SENSORS_IN_STATUS)
+    sensor_list = get_sensor_info(
+        sensor_query=sensor_query,
+        single_result=False,
+        max_results=MAX_SENSORS_IN_STATUS,
+    )
     for sensor in sensor_list:
-        sensor_id, sensor_name, sensor_measure_unit, sensor_health, sensor_value = itemgetter('sensor_id', 'sensor_given_name', 'sensor_measure_unit','sensor_health_state','sensor_value')(sensor)
+        (
+            sensor_id,
+            sensor_name,
+            sensor_measure_unit,
+            sensor_health,
+            sensor_value,
+        ) = itemgetter(
+            "sensor_id",
+            "sensor_given_name",
+            "sensor_measure_unit",
+            "sensor_health_state",
+            "sensor_value",
+        )(
+            sensor
+        )
 
         LOGGER.info("Fetching status for sensor %s (%d)", sensor_name, sensor_id)
-        responses.append({
-            "sensor_name": sensor_name,
-            "measure_unit": sensor_measure_unit,
-            "last_value": sensor_value, 
-            "health_state": sensor_health 
-        })
+        responses.append(
+            {
+                "sensor_name": sensor_name,
+                "measure_unit": sensor_measure_unit,
+                "last_value": sensor_value,
+                "health_state": sensor_health,
+            }
+        )
         LOGGER.info("Got sensor %d (value: %s)", sensor_id, str(sensor_value))
 
     return responses
@@ -621,15 +643,13 @@ def get_sensor_status(sensor_query: str):
 
 def get_unit_status(unit_query: str):
     match_docs, distances = _find_documents(
-        unit_query,
-        max_distance=0.7,
-        type="genesis/warehouse/unit" # Find only units
+        unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Unit for query '{unit_query}' not found")
     print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
-    return doc_content # NOTE: This data ISN'T from LIVE DB!
+    return doc_content  # NOTE: This data ISN'T from LIVE DB!
 
     # unit_id_dict = get_unit_id(unit_query)
 
@@ -642,7 +662,9 @@ def get_unit_status(unit_query: str):
 
 def get_units_summary(warehouse_query: str):
     warehouse_id_dict = get_warehouse_id(warehouse_query)
-    response = api_request.get_genesis_response(api=f"/metrics/warehouse/{warehouse_id_dict['warehouse_id']}")
+    response = api_request.get_genesis_response(
+        api=f"/metrics/warehouse/{warehouse_id_dict['warehouse_id']}"
+    )
     response_text_summary = ""
 
     response_text_summary += "# Warehouse-level units\n"
@@ -672,7 +694,9 @@ def get_units_summary(warehouse_query: str):
 
 
 def get_warehouse_summary(warehouse_query: str):
-    '''Information about the warehouse (attendance, power, etc.)'''
+    """Information about the warehouse (attendance, power, etc.)"""
     warehouse_id_dict = get_warehouse_id(warehouse_query)
-    response = api_request.get_genesis_response(api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary")
+    response = api_request.get_genesis_response(
+        api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary"
+    )
     return response

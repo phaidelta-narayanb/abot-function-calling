@@ -19,8 +19,10 @@ GENESIS_HEADER = {"Authorization": os.getenv("GENESIS_AUTH_TOKEN")}
 class StatusError(Exception):
     pass
 
+
 class RequestError(Exception):
     pass
+
 
 class ChatMessage(BaseModel):
     text: Optional[str] = None
@@ -49,7 +51,9 @@ def get_api_response(url, params):
                 continue
         else:
             if response.status_code != 200:
-                raise StatusError(f"Request failed with status code: {response.status_code}")
+                raise StatusError(
+                    f"Request failed with status code: {response.status_code}"
+                )
     except requests.exceptions.RequestException as e:
         raise RequestError(f"Error: {e}")
 
@@ -57,11 +61,13 @@ def get_api_response(url, params):
 def get_genesis_response(api, params=None):
     try:
         url = GENESIS_URL + api
-        response = requests.get(url, headers=GENESIS_HEADER,params=params)
+        response = requests.get(url, headers=GENESIS_HEADER, params=params)
         if response.status_code == 200:
             data = response.json()
             return data
         else:
-            raise StatusError(f"Request ({url}) failed with status code: {response.status_code}")
+            raise StatusError(
+                f"Request ({url}) failed with status code: {response.status_code}"
+            )
     except requests.exceptions.RequestException as e:
         raise RequestError(f"Error: {e}")
