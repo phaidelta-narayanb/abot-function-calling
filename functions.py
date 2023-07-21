@@ -535,20 +535,35 @@ def save_report_pdf(
     )
 
 
-# TODO Pass final value only, use python with aggregation api
+# TODO: Pass final value only, use python with aggregation api
+
+# TODO: get_summary_of_data in function list above, same. Check parameters, and required field
+
 def get_summary_of_data(
-    sensor_type: str, location: str, method, time_from=None, time_to=None
+    sensor_query: str,
+    method: str,
+    time_from: str = None,
+    time_to: str = None,
+    agg_period: str = '15M' # Make it ENUM
 ):
-    sensor_id = get_sensor_id(sensor_type, location)
+    sensor_id_dict = get_sensor_id(sensor_query) # sensor_id_dict['sensor_id']
     para = {
-        "sensor_id": sensor_id,
-        "timestamp_from": time_from,
-        "timestamp_to": time_to,
+        # "sensor_id": sensor_id_dict['sensor_id'],
+        "start_time": time_from,
+        "end_time": time_to,
+        "interval": agg_period
     }
-    response = api_request.get_api_response(
-        url=GENESIS_DATA_PREFIX + "/sensor", params=para
-    )
-    return {"data": response["data"]}
+
+    # TODO: Call genesis data api from metric id    /api/history/33
+
+    # result
+
+    # return using aggregation function method
+
+    # response = api_request.get_api_response(
+    #     url=GENESIS_DATA_PREFIX + "/sensor", params=para
+    # )
+    # return {"data": response["data"]}
 
 
 # def get_sensor_status(sensor_type: str, location: str):
