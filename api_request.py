@@ -57,7 +57,7 @@ def get_api_response(url, params):
 def get_genesis_response(api, params=None):
     try:
         url = GENESIS_URL + api
-        response = requests.get(url, headers=GENESIS_HEADER)
+        response = requests.get(url, headers=GENESIS_HEADER,params=params)
         if response.status_code == 200:
             data = response.json()
             return data

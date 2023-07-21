@@ -77,95 +77,101 @@ Example:
 }
 
 genesis = [
-    # {
-    #     "name": "generate_chart_data",
-    #     "description": "Use to plot chart for data for a given time frame. Returns name of variable used to store chart data",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #             "agg_range": {
-    #                 "type": "string",
-    #                 "enum": ["15", "30", "1 day"],
-    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-    #             },
-    #             "time_from": {
-    #                 "type": "string",
-    #                 "description": "oldest timestamp from user in iso8601 format",
-    #             },
-    #             "time_to": {
-    #                 "type": "string",
-    #                 "description": "latest timestamp from user in iso8601 format",
-    #             },
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
-    # {
-    #     "name": "display_chart",
-    #     "description": "Use to display chart generated and data stored in a variable. Requires name of variable previously used by generating chart",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "chart_data_var": {
-    #                 "type": "string"
-    #             }
-    #         },
-    #         "required": ["chart_data_var"]
-    #     },
-    # },
-    # Already commented 1
-    # {
-    #     "name": "save_report_pdf",
-    #     "description": "Use to save data for given time frame",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #             "agg_range": {
-    #                 "type": "string",
-    #                 "enum": ["15", "30", "1 day"],
-    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-    #             },
-    #             "time_from": {
-    #                 "type": "string",
-    #                 "description": "oldest timestamp from user in iso8601 format",
-    #             },
-    #             "time_to": {
-    #                 "type": "string",
-    #                 "description": "latest timestamp from user in iso8601 format",
-    #             },
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
-    # {
-    #     "name": "get_summary_of_data",
-    #     "description": "Use to summary of data for given time frame",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #             "method": {
-    #                 "type": "string",
-    #                 "enum": ["Max", "Min", "AVG"],
-    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-    #             },
-    #             "time_from": {
-    #                 "type": "string",
-    #                 "description": "oldest timestamp from user in iso8601 format",
-    #             },
-    #             "time_to": {
-    #                 "type": "string",
-    #                 "description": "latest timestamp from user in iso8601 format",
-    #             },
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
+        # {
+        #     "name": "generate_chart_data",
+        #     "description": "Use to plot chart for data for a given time frame. Returns name of variable used to store chart data",
+        #     "parameters": {
+        #         "type": "object",
+        #         "properties": {
+        #             "sensor_type": SENSOR_TYPE_PARAM,
+        #             "location": UNIT_NAME_PARAM,
+        #             "agg_range": {
+        #                 "type": "string",
+        #                 "enum": ["15", "30", "1 day"],
+        #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+        #             },
+        #             "time_from": {
+        #                 "type": "string",
+        #                 "description": "oldest timestamp from user in iso8601 format",
+        #             },
+        #             "time_to": {
+        #                 "type": "string",
+        #                 "description": "latest timestamp from user in iso8601 format",
+        #             },
+        #         },
+        #         "required": ["sensor_type", "location"],
+        #     },
+        # },
+        # {
+        #     "name": "display_chart",
+        #     "description": "Use to display chart generated and data stored in a variable. Requires name of variable previously used by generating chart",
+        #     "parameters": {
+        #         "type": "object",
+        #         "properties": {
+        #             "chart_data_var": {
+        #                 "type": "string"
+        #             }
+        #         },
+        #         "required": ["chart_data_var"]
+        #     },
+        # },
+        # Already commented 1
+        # {
+        #     "name": "save_report_pdf",
+        #     "description": "Use to save data for given time frame",
+        #     "parameters": {
+        #         "type": "object",
+        #         "properties": {
+        #             "sensor_type": SENSOR_TYPE_PARAM,
+        #             "location": UNIT_NAME_PARAM,
+        #             "agg_range": {
+        #                 "type": "string",
+        #                 "enum": ["15", "30", "1 day"],
+        #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+        #             },
+        #             "time_from": {
+        #                 "type": "string",
+        #                 "description": "oldest timestamp from user in iso8601 format",
+        #             },
+        #             "time_to": {
+        #                 "type": "string",
+        #                 "description": "latest timestamp from user in iso8601 format",
+        #             },
+        #         },
+        #         "required": ["sensor_type", "location"],
+        #     },
+        # },
+    {
+        "name": "get_summary_of_data",
+        "description": "Use to summary of data for given time frame",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sensor_query": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string",
+                    "enum": ["Max", "Min", "AVG","STAUS","SUMMARY"],
+                    "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
+                },
+                "time_from": {
+                    "type": "string",
+                    "description": "oldest timestamp from user in iso8601 format",
+                },
+                "time_to": {
+                    "type": "string",
+                    "description": "latest timestamp from user in iso8601 format",
+                },
+                "agg_period": {
+                    "type": "string",
+                    "enum": ["15M", "30M", "1H", "1D"] ,
+                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+                },
+            },
+            "required": ["sensor_type", "location"],
+        },
+    },
     # Already commented 2
     {
         "name": "get_sensor_status",
@@ -183,18 +189,18 @@ genesis = [
             # "required": ["sensor_type", "location"],
         },
     },
-    # {
-    #     "name": "get_sensor_value",
-    #     "description": "Use to get the value or last known reading of specific sensor or metric",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
+        # {
+        #     "name": "get_sensor_value",
+        #     "description": "Use to get the value or last known reading of specific sensor or metric",
+        #     "parameters": {
+        #         "type": "object",
+        #         "properties": {
+        #             "sensor_type": SENSOR_TYPE_PARAM,
+        #             "location": UNIT_NAME_PARAM,
+        #         },
+        #         "required": ["sensor_type", "location"],
+        #     },
+        # },
     {
         "name": "get_unit_status",
         "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'. It returns everything relating to the given unit. Show the unit_health_state and unit_sensors_out_count when nothing specific is requested.",
@@ -231,21 +237,21 @@ genesis = [
             "required": ["sensor_query"],
         },
     },
-    # {
-    #     "name": "get_unit_list",
-    #     "description": "Use to get list of unit with location information if nothing is provided pass None.",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "location": UNIT_NAME_PARAM,
-    #             "format": {
-    #                 "type": "string",
-    #                 "enum": ["markdown_list"],
-    #                 "description": "Format of output to generate. markdown_list will give an item every line with identifier, name and alias"
-    #             }
-    #         },
-    #     },
-    # },
+        # {
+        #     "name": "get_unit_list",
+        #     "description": "Use to get list of unit with location information if nothing is provided pass None.",
+        #     "parameters": {
+        #         "type": "object",
+        #         "properties": {
+        #             "location": UNIT_NAME_PARAM,
+        #             "format": {
+        #                 "type": "string",
+        #                 "enum": ["markdown_list"],
+        #                 "description": "Format of output to generate. markdown_list will give an item every line with identifier, name and alias"
+        #             }
+        #         },
+        #     },
+        # },
 
     {
         "name": "get_units_summary",
@@ -553,6 +559,26 @@ def get_summary_of_data(
         "end_time": time_to,
         "interval": agg_period
     }
+
+    
+    response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
+
+    data = response['dataset']
+
+    df = pd.DataFrame.from_dict(data)
+    df = df[['x', 'y', 'state']]
+    df = df.rename(columns={'x': 'timestamp', 'y': 'value', 'state': 'status'})
+
+    function = {
+        "Max" : df['value'].max(),
+        "Min" : df['value'].min(),
+        "AVG" : df['value'].mean()
+    }
+
+
+    return function[method]
+
+
 
     # TODO: Call genesis data api from metric id    /api/history/33
 
