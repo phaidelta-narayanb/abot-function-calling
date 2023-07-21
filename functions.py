@@ -42,6 +42,10 @@ MAX_SENSORS_IN_STATUS = 1
 GENESIS_DATA_PREFIX = "/genesis/data"
 GENESIS_QUERY_PREFIX = "/genesis/query"
 
+
+AGGREGATION_INTERVALS = ["15M", "30M", "1H", "1D"]
+
+
 SENSOR_TYPE_PARAM = {
     "type": "string",
     "enum": [
@@ -77,44 +81,30 @@ Example:
 }
 
 genesis = [
-    # {
-    #     "name": "generate_chart_data",
-    #     "description": "Use to plot chart for data for a given time frame. Returns name of variable used to store chart data",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #             "agg_range": {
-    #                 "type": "string",
-    #                 "enum": ["15", "30", "1 day"],
-    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-    #             },
-    #             "time_from": {
-    #                 "type": "string",
-    #                 "description": "oldest timestamp from user in iso8601 format",
-    #             },
-    #             "time_to": {
-    #                 "type": "string",
-    #                 "description": "latest timestamp from user in iso8601 format",
-    #             },
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
-    # {
-    #     "name": "display_chart",
-    #     "description": "Use to display chart generated and data stored in a variable. Requires name of variable previously used by generating chart",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "chart_data_var": {
-    #                 "type": "string"
-    #             }
-    #         },
-    #         "required": ["chart_data_var"]
-    #     },
-    # },
+    {
+        "name": "get_sensor_report_chart",
+        "description": "Use to display chart/report plot of sensor data for the given sensor query, time frame and aggregation interval.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sensor_query": {"type": "string"},
+                "time_from": {
+                    "type": "string",
+                    "description": "oldest timestamp from user in iso8601 format",
+                },
+                "time_to": {
+                    "type": "string",
+                    "description": "latest timestamp from user in iso8601 format",
+                },
+                "agg_period": {
+                    "type": "string",
+                    "enum": AGGREGATION_INTERVALS,
+                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+                },
+            },
+            "required": ["chart_data_var"],
+        },
+    },
     # Already commented 1
     # {
     #     "name": "save_report_pdf",
@@ -143,7 +133,7 @@ genesis = [
     # },
     {
         "name": "get_summary_of_data",
-        "description": "Use to summary of data for given time frame",
+        "description": "Use to get aggregation summary of sensor data for the given sensor query, time frame and aggregation interval",
         "parameters": {
             "type": "object",
             "properties": {
@@ -163,40 +153,22 @@ genesis = [
                 },
                 "agg_period": {
                     "type": "string",
-                    "enum": ["15M", "30M", "1H", "1D"],
+                    "enum": AGGREGATION_INTERVALS,
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
                 },
             },
-            "required": ["sensor_type", "location"],
+            "required": ["sensor_query", "method", "time_from", "time_to"],
         },
     },
-    # Already commented 2
     {
         "name": "get_sensor_status",
         "description": "Use to get status/state and last reading value of the given sensor/metric (can return multiple matches). (RH and humidity), (Fire and VESDA) are synonyms. Always show sensor_name and last value. Add display unit to value when present. Round value up to 2 decimals (if it is a float). Prioritize out sensors to top.",
         "parameters": {
             "type": "object",
-            "properties": {
-                "sensor_query": {"type": "string"}
-                # "sensor_type": SENSOR_TYPE_PARAM,
-                # "location": UNIT_NAME_PARAM,
-            },
+            "properties": {"sensor_query": {"type": "string"}},
             "required": ["sensor_query"],
-            # "required": ["sensor_type", "location"],
         },
     },
-    # {
-    #     "name": "get_sensor_value",
-    #     "description": "Use to get the value or last known reading of specific sensor or metric",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
     {
         "name": "get_unit_status",
         "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'. It returns everything relating to the given unit. Show the unit_health_state and unit_sensors_out_count when nothing specific is requested.",
@@ -279,6 +251,16 @@ def _decode_document(doc: Document) -> Union[str, dict]:
     return doc.page_content
 
 
+def _get_nested_or_none(obj, *keys):
+    output = obj
+    try:
+        for key in keys:
+            output = output[key]
+        return output
+    except KeyError:
+        return
+
+
 class NotFoundError(Exception):
     def __init__(self, *args, details=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -344,20 +326,6 @@ def get_sensor_id(sensor_query: str, return_name: bool = False):
         response["sensor_name"] = doc_content["sensor_given_name"]
     return response
 
-    # (sensor_type: str, location: str):
-    # para = {"sensor_type": sensor_type, "location": location}
-    # try:
-    #     response = api_request.get_api_response(
-    #         url=GENESIS_QUERY_PREFIX + "/sensor/find", params=para
-    #     )
-    #     return response[0]["sensor_id"]
-    # except StatusError:
-    #     try:
-    #         detail = response.json()
-    #     except:
-    #         detail = None
-    #     raise NotFoundError("Sensor not found (%s at %s)" % (sensor_type, location), details=detail)
-
 
 def get_unit_id(unit_query: str):
     """Returns only the unit id"""
@@ -369,18 +337,6 @@ def get_unit_id(unit_query: str):
     print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
     return {"unit_id": doc_content["unit_id"]}
-    # para = {"unit_name": unit_name}
-    # try:
-    #     response = api_request.get_api_response(
-    #         url=GENESIS_QUERY_PREFIX + "/unit/find", params=para
-    #     )
-    #     return response[0]["unit_id"]
-    # except StatusError:
-    #     try:
-    #         detail = response.json()
-    #     except:
-    #         detail = None
-    #     raise NotFoundError("Unit not found (%s)" % unit_name, details=detail)
 
 
 def get_warehouse_id(warehouse_query: str):
@@ -393,16 +349,6 @@ def get_warehouse_id(warehouse_query: str):
     print("Warehouse docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
     return {"warehouse_id": doc_content["location_id"]}
-
-
-def _get_nested_or_none(obj, *keys):
-    output = obj
-    try:
-        for key in keys:
-            output = output[key]
-        return output
-    except KeyError:
-        return
 
 
 def get_sensor_list(sensor_query: str):
@@ -439,29 +385,8 @@ def get_sensor_list(sensor_query: str):
         LOGGER.info("Got sensor %d info", sensor_id)
     return responses
 
-    # response = api_request.get_api_response(
-    #     url=GENESIS_QUERY_PREFIX + "/sensor/list", params=None
-    # )
-    # # print(response)
-    # if isinstance(response, list):
-    #     if format == "markdown_list":
-    #         return "\n".join(
-    #             "- {sensor_name}: {sensor_status}".format(
-    #                 # sensor_id=sensor['sensor_id'],
-    #                 sensor_name=sensor["sensor_name"],
-    #                 # latest_value=json.dumps(sensor.get('last_value')),
-    #                 # sensor_type=sensor['sensor_type'],
-    #                 sensor_status=_get_nested_or_none(
-    #                     sensor, "sensor_status", "sensor_health", "code_name"
-    #                 ),
-    #             )
-    #             for sensor in response
-    #         )
-    #     raise Exception("Unknown format %s" % format)
-    # else:
-    #     raise NotFoundError("No Sensors found")
 
-
+# Unused (for now)
 def get_unit_list(location: str = None, format: str = "markdown_list"):
     response = api_request.get_api_response(
         url=GENESIS_QUERY_PREFIX + "/unit/list", params=None
@@ -482,56 +407,42 @@ def get_unit_list(location: str = None, format: str = "markdown_list"):
         raise NotFoundError("No Unit found")
 
 
-def generate_chart_data(
-    sensor_type: str,
-    location: str,
-    agg_range: str = 15,
-    time_from: str = None,
-    time_to: str = None,
-):
-    print(sensor_type, location, agg_range, time_from, time_to)
-    # print(f"getting report for sensor_id : {sensor_id} for time duration of {time_from} to {time_to} agg at {agg_range}")
-    sensor_id = get_sensor_id(sensor_type, location)
-
+def _get_sensor_data(
+    sensor_query: str, time_from: str, time_to: str, agg_period: str = "15M"
+) -> dict:
+    sensor_id_dict = get_sensor_id(sensor_query)
     para = {
-        "sensor_id": sensor_id,
-        "timestamp_from": time_from,
-        "timestamp_to": time_to,
+        "start_time": time_from,
+        "end_time": time_to,
+        "interval": agg_period,
     }
-    try:
-        print(para)
-        response = api_request.get_api_response(
-            url=GENESIS_DATA_PREFIX + "/report", params=para
-        )
-        print(response)
-        return {"chart_data_var": Storage.storage.var(response)}
-    except StatusError as e:
-        raise Exception("Failed to generate chart: %s" % str(e))
+
+    return api_request.get_genesis_response(
+        api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
+    )
 
 
-def display_chart(chart_data_var: str) -> ChatMessage:
-    try:
-        chart_data = Storage.storage[chart_data_var]
-    except KeyError:
-        raise Exception("Need to know whch sensor to generate chart")
+def get_sensor_report_chart(
+    sensor_query: str, time_from: str, time_to: str, agg_period: str = "15M"
+) -> ChatMessage:
+    data = _get_sensor_data(sensor_query, time_from, time_to, agg_period)
 
-    preview_image_url: Optional[str] = chart_data.get("preview_image")
-    interactive_plot: Optional[dict] = chart_data.get("plot_interactive")
+    print(data)
 
-    # [SNIP]: "Okay, here is the report plot. You can click [here]({report_url}) to view the interactive report."
     message = dict()
+    message["text"] = "Report"
+    message["image"] = "https://shurutech.com/wp-content/uploads/2023/06/LangChain-Components.webp"
     message["custom"] = {}
     message["buttons"] = []
-    if preview_image_url:
-        message["image"] = preview_image_url
-    if interactive_plot:
-        message["custom"]["chart"] = interactive_plot
-        message["buttons"].append(
-            {"title": "Download PDF", "payload": "Download PDF report of the chart"}
-        )
-    return ChatMessage.parse_obj(
-        message
-    )  # f" url for report : {response['interactive_report_route']}"
+    # if preview_image_url:
+    #     message["image"] = preview_image_url
+    # if interactive_plot:
+    #     message["custom"]["chart"] = interactive_plot
+    #     message["buttons"].append(
+    #         {"title": "Download PDF", "payload": "Download PDF report of the chart"}
+    #     )
+
+    return ChatMessage.parse_obj(message)
 
 
 # TODO
@@ -546,29 +457,16 @@ def save_report_pdf(
 
 # TODO: Pass final value only, use python with aggregation api
 
-# TODO: get_summary_of_data in function list above, same. Check parameters, and required field
-
-
 def get_summary_of_data(
     sensor_query: str,
     method: str,
-    time_from: str = None,
-    time_to: str = None,
+    time_from: str,
+    time_to: str,
     agg_period: str = "15M",  # Make it ENUM
 ):
-    sensor_id_dict = get_sensor_id(sensor_query)  # sensor_id_dict['sensor_id']
-    para = {
-        # "sensor_id": sensor_id_dict['sensor_id'],
-        "start_time": time_from,
-        "end_time": time_to,
-        "interval": agg_period,
-    }
+    sensor_data = _get_sensor_data(sensor_query, time_from, time_to, agg_period)
 
-    response = api_request.get_genesis_response(
-        api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
-    )
-
-    data = response["dataset"]
+    data = sensor_data["dataset"]
 
     df = pd.DataFrame.from_dict(data)
     df = df[["x", "y", "state"]]
@@ -581,26 +479,6 @@ def get_summary_of_data(
     }
 
     return function[method]
-
-    # TODO: Call genesis data api from metric id    /api/history/33
-
-    # result
-
-    # return using aggregation function method
-
-    # response = api_request.get_api_response(
-    #     url=GENESIS_DATA_PREFIX + "/sensor", params=para
-    # )
-    # return {"data": response["data"]}
-
-
-# def get_sensor_status(sensor_type: str, location: str):
-#     sensor_id = get_sensor_id(sensor_type, location)
-#     para = {"sensor_id": int(sensor_id)}
-#     response = api_request.get_api_response(
-#         url=GENESIS_QUERY_PREFIX + "/sensor_status", params=para
-#     )
-#     return _get_nested_or_none(response, "sensor_status", "sensor_health", "code_name")
 
 
 def get_sensor_status(sensor_query: str):
@@ -650,14 +528,6 @@ def get_unit_status(unit_query: str):
     print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
     return doc_content  # NOTE: This data ISN'T from LIVE DB!
-
-    # unit_id_dict = get_unit_id(unit_query)
-
-    # response = api_request.get_api_response(
-    #     url=GENESIS_QUERY_PREFIX + "/unit_status", params=unit_id_dict
-    # )
-
-    # return _get_nested_or_none(response, "unit_status", "unit_health", "code_name")
 
 
 def get_units_summary(warehouse_query: str):

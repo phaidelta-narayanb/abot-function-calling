@@ -59,12 +59,10 @@ MAX_CHARACTERS_IN_BAD_TEXT = 500
 
 
 available_functions = {
-    # "generate_chart_data": functions.generate_chart_data,
-    # "display_chart": functions.display_chart,
+    # "get_sensor_report_chart": functions.generate_chart_data,
     # "save_report_pdf": functions.save_report_pdf,
     "get_summary_of_data": functions.get_summary_of_data,
     "get_sensor_status": functions.get_sensor_status,
-    ## "get_sensor_value": functions.get_sensor_value,
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_id": functions.get_unit_id,
     "get_unit_status": functions.get_unit_status,
