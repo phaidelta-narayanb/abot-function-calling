@@ -33,7 +33,7 @@ def _derive_fields(language_app):
     ], language_app.output_keys
 
 
-def _make_handler(request_cls, chain):
+def _make_handler(request_cls, chain: Chain):
     async def handler(request: request_cls, http_request: Request):
         llm_api_key = http_request.headers.get("x-llm-api-key")
         try:
@@ -42,7 +42,7 @@ def _make_handler(request_cls, chain):
             memory = run_params.pop("memory", [])
             if chain.memory and memory and memory[0]:
                 chain.memory.chat_memory.messages = messages_from_dict(memory)
-            output = chain(run_params)
+            output: Dict = chain(run_params)
             memory = (
                 []
                 if not chain.memory
@@ -53,6 +53,13 @@ def _make_handler(request_cls, chain):
             raise HTTPException(status_code=500, detail=dict(error=str(e)))
         finally:
             set_openai_key(api_key)
+
+        if output.get(chain.input_keys[0]):
+            output.pop(chain.input_keys[0])
+
+        if chain.memory and len(chain.memory.memory_variables) > 0:
+            if output.get(chain.memory.memory_variables[0]):
+                output.pop(chain.memory.memory_variables[0])
 
         return LangResponse(output=output, memory=memory)
 
