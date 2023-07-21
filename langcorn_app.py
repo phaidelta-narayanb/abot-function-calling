@@ -3,13 +3,13 @@ from fastapi import FastAPI, Depends
 from uvicorn.importer import import_from_string
 
 from pydantic import BaseModel
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 
 from fastapi import HTTPException, Request
 from langchain.schema import messages_from_dict, messages_to_dict
 from langchain.chains.base import Chain
 
-from langcorn.server.api import set_openai_key, derive_class, authenticate_or_401
+from langcorn.server.api import set_openai_key, derive_class, authenticate_or_401, Memory
 
 import logging
 
@@ -20,6 +20,7 @@ LOGGER = logging.getLogger(__name__)
 class LangResponse(BaseModel):
     output: Dict[str, Any]
     error: Optional[str]
+    memory: List[Memory]
 
 
 def _derive_fields(language_app):
@@ -66,7 +67,7 @@ def create_service(*lc_apps: str, auth_token: str = "", app: FastAPI = None):
     _authenticate_or_401 = Depends(authenticate_or_401(auth_token=auth_token))
 
     for lang_app in lc_apps:
-        chain = import_from_string(lang_app)
+        chain: Chain = import_from_string(lang_app)
         inn, out = _derive_fields(chain)
         LOGGER.debug(f"inputs:{inn=}")
         LOGGER.info(f"{lang_app=}:{chain.__class__.__name__}({inn})")
