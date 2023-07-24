@@ -16,10 +16,11 @@
             "name": "Python: Module",
             "type": "python",
             "request": "launch",
-            "module": "langcorn",
+            "module": "uvicorn",
             "args": [
-                "server",
-                "logic:chain"
+                "--port",
+                "7860",
+                "langcorn_app:app"
             ],
             "justMyCode": false
         }
