@@ -150,11 +150,13 @@ genesis = [
                 "sensor_query": {
                     "type": "string"
                 },
-                "method": {
+                "methods": {
+                    "type": "array",
+                "items": {
                     "type": "string",
                     "enum": ["Max", "Min", "AVG","STAUS","SUMMARY"],
                     "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
-                },
+                }},
                 "time_from": {
                     "type": "string",
                     "description": "oldest timestamp from user in iso8601 format",
@@ -547,7 +549,7 @@ def save_report_pdf(
 
 def get_summary_of_data(
     sensor_query: str,
-    method: str,
+    methods: str,
     time_from: str = None,
     time_to: str = None,
     agg_period: str = '15M' # Make it ENUM
@@ -560,7 +562,6 @@ def get_summary_of_data(
         "interval": agg_period
     }
 
-    
     response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
 
     data = response['dataset']
@@ -574,9 +575,11 @@ def get_summary_of_data(
         "Min" : df['value'].min(),
         "AVG" : df['value'].mean()
     }
+    result = {}
 
-
-    return function[method]
+    for method in methods:
+        result[method]=function[method]
+    return result
 
 
 
