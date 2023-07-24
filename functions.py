@@ -102,7 +102,7 @@ genesis = [
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
                 },
             },
-            "required": ["chart_data_var"],
+            "required": ["sensor_query", "time_from", "time_to"],
         },
     },
     # Already commented 1
@@ -139,9 +139,12 @@ genesis = [
             "properties": {
                 "sensor_query": {"type": "string"},
                 "method": {
-                    "type": "string",
-                    "enum": ["Max", "Min", "AVG", "STAUS", "SUMMARY"],
-                    "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": ["Max", "Min", "AVG", "STAUS", "SUMMARY"],
+                        "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
+                    }
                 },
                 "time_from": {
                     "type": "string",
@@ -459,14 +462,18 @@ def save_report_pdf(
 
 def get_summary_of_data(
     sensor_query: str,
-    method: str,
-    time_from: str,
-    time_to: str,
-    agg_period: str = "15M",  # Make it ENUM
+    methods: str,
+    time_from: str = None,
+    time_to: str = None,
+    agg_period: str = '15M' # Make it ENUM
 ):
     sensor_data = _get_sensor_data(sensor_query, time_from, time_to, agg_period)
 
-    data = sensor_data["dataset"]
+    # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
+
+    data = sensor_data['dataset']
+
+    print("Data :",data)
 
     df = pd.DataFrame.from_dict(data)
     df = df[["x", "y", "state"]]
@@ -477,8 +484,11 @@ def get_summary_of_data(
         "Min": df["value"].min(),
         "AVG": df["value"].mean(),
     }
+    result = {}
 
-    return function[method]
+    for method in methods:
+        result[method]=function[method]
+    return result
 
 
 def get_sensor_status(sensor_query: str):
