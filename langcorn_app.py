@@ -40,7 +40,7 @@ def _make_handler(request_cls, chain: Chain):
             api_key = set_openai_key(llm_api_key)
             run_params = request.dict()
             memory = run_params.pop("memory", [])
-            if chain.memory and memory and memory[0]:
+            if chain.memory and memory:
                 chain.memory.chat_memory.messages = messages_from_dict(memory)
             output: Dict = chain(run_params)
             memory = (
