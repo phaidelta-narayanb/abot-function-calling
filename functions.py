@@ -7,12 +7,12 @@ from datetime import datetime
 import api_request
 from api_request import StatusError, RequestError, ChatMessage
 from var_storage import Storage
-from typing import Optional, List, Tuple, Union
+from typing import Optional, List, Tuple, Union, Dict
 from operator import itemgetter
+import plotly.graph_objects as pgo
 
 
 from langchain.schema import Document
-from vectorstore.genesis_pg import genesisdb
 
 """
 ######################################################################################
@@ -138,7 +138,7 @@ genesis = [
             "type": "object",
             "properties": {
                 "sensor_query": {"type": "string"},
-                "method": {
+                "methods": {
                     "type": "array",
                     "items": {
                         "type": "string",
@@ -160,7 +160,7 @@ genesis = [
                     "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
                 },
             },
-            "required": ["sensor_query", "method", "time_from", "time_to"],
+            "required": ["sensor_query", "methods", "time_from", "time_to"],
         },
     },
     {
@@ -282,6 +282,9 @@ def _find_documents(
     docs = []
     distances = []
 
+    # Lazy import
+    from vectorstore.genesis_pg import genesisdb
+
     LOGGER.info('Document query: "%s"' % doc_query)
     docs_and_scores = genesisdb.similarity_search_with_score(
         doc_query, k=search_k, filter=filters
@@ -292,6 +295,50 @@ def _find_documents(
         distances.append(score)
     LOGGER.debug(f"Docs filtered: {docs}\n====")
     return docs, distances
+
+
+_state_to_marker_color: Dict[str, str] = {
+    'normal': 'green',
+    'out_of_range': 'red',
+    'inactive': 'gray'
+}
+
+
+def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
+    data, metric_name, measure_unit = itemgetter("dataset", "metric_name", "measure_unit")(sensor_data)
+
+    df = pd.DataFrame(data)
+    df['x'] = pd.to_datetime(df['x']).dt.tz_convert(tz='Asia/Kolkata')
+
+    _custom_data = pd.concat([df["state"].str.title(), df['minmax'].apply(pd.Series)], axis=1)
+
+    fig = pgo.Figure()
+    fig.add_trace(
+        pgo.Scatter(
+            x=df['x'],
+            y=df['y'],
+            customdata=_custom_data,
+            mode='lines+markers',
+            line_shape='spline',
+            line={"color": "black"},
+            name=metric_name,
+            marker=dict(
+                symbol="circle",
+                size=8,
+                color=df["state"].map(lambda s: s.lower()).map(_state_to_marker_color)
+            ),
+            hovertemplate=f"%{{y}} {measure_unit[0]} (%{{customdata[0]}})<br>Low: %{{customdata[1]:.2f}}  High: %{{customdata[2]:.2f}}<br><extra></extra>",
+        )
+    )
+
+    fig.update_layout(
+        xaxis_title="Time",
+        yaxis_title='%s (%s)' % tuple(measure_unit[::-1]),
+        title="%s for %s" % (measure_unit[-1], metric_name),
+        hovermode='x unified'
+    )
+
+    return fig
 
 
 def get_sensor_info(
@@ -430,13 +477,15 @@ def get_sensor_report_chart(
 ) -> ChatMessage:
     data = _get_sensor_data(sensor_query, time_from, time_to, agg_period)
 
-    print(data)
+    chart = _convert_genesis_sensor_data_to_plotly(data)
 
     message = dict()
     message["text"] = "Report"
     message["image"] = "https://shurutech.com/wp-content/uploads/2023/06/LangChain-Components.webp"
     message["custom"] = {}
     message["buttons"] = []
+    message["custom"]["chart"] = chart.to_dict()
+
     # if preview_image_url:
     #     message["image"] = preview_image_url
     # if interactive_plot:
