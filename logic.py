@@ -55,14 +55,14 @@ MAX_QUERY_ITERS = 5
 CHAT_HISTORY_WINDOW_SIZE = 6
 """How many 'Human' and 'AI' messages to keep for context """
 
+MAX_CHARACTERS_IN_BAD_TEXT = 500
+
 
 available_functions = {
-    # "generate_chart_data": functions.generate_chart_data,
-    # "display_chart": functions.display_chart,
+    # "get_sensor_report_chart": functions.generate_chart_data,
     # "save_report_pdf": functions.save_report_pdf,
     "get_summary_of_data": functions.get_summary_of_data,
     "get_sensor_status": functions.get_sensor_status,
-    ## "get_sensor_value": functions.get_sensor_value,
     "get_sensor_id": functions.get_sensor_id,
     "get_unit_id": functions.get_unit_id,
     "get_unit_status": functions.get_unit_status,
@@ -129,14 +129,19 @@ class FunctionCallChain(ConversationChain):
             try:
                 result = ChatMessage.parse_obj(result)
             except (ValidationError, Exception):
-                try:
-                    result = ChatMessage(text=json.dumps(result))
-                except TypeError:
-                    result = ChatMessage(text=str(result))
+                result = ChatMessage(text=str(result)[:MAX_CHARACTERS_IN_BAD_TEXT])
 
-        # TODO: multiple output key or multiple messages with an object id to indicate different object
+        extra_output_dict = result.dict(exclude={"text"})
+        return {self.output_key: result.text, **extra_output_dict}
 
-        return {self.output_key: result.text}
+    @property
+    def output_keys(self) -> List[str]:
+        """Will always return text key.
+
+        :meta private:
+        """
+        keys = [self.output_key] + list(ChatMessage.__fields__.keys() - set(['text']))
+        return keys
 
     def execute_user_prompt(
         self,
@@ -289,7 +294,7 @@ Use "RH" as parameter when "humidity" is needed.
 
 
 _conv_memory = ConversationBufferWindowMemory(
-    memory_key="chat_history", return_messages=True, k=CHAT_HISTORY_WINDOW_SIZE
+    memory_key="chat_history", return_messages=True, k=CHAT_HISTORY_WINDOW_SIZE, output_key="output"
 )
 
 # Declare chain
