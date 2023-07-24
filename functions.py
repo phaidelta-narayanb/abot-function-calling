@@ -99,6 +99,60 @@ genesis = [
                     "enum": ["Max", "Min", "AVG", "STAUS", "SUMMARY"],
                     "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
                 }},
+                "time_to": {
+                    "type": "string",
+                    "description": "latest timestamp from user in iso8601 format",
+                },
+                "agg_period": {
+                    "type": "string",
+                    "enum": AGGREGATION_INTERVALS,
+                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+                },
+            },
+            "required": ["sensor_query", "time_from", "time_to"],
+        },
+    },
+    # Already commented 1
+    # {
+    #     "name": "save_report_pdf",
+    #     "description": "Use to save data for given time frame",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_type": SENSOR_TYPE_PARAM,
+    #             "location": UNIT_NAME_PARAM,
+    #             "agg_range": {
+    #                 "type": "string",
+    #                 "enum": ["15", "30", "1 day"],
+    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+    #             },
+    #             "time_from": {
+    #                 "type": "string",
+    #                 "description": "oldest timestamp from user in iso8601 format",
+    #             },
+    #             "time_to": {
+    #                 "type": "string",
+    #                 "description": "latest timestamp from user in iso8601 format",
+    #             },
+    #         },
+    #         "required": ["sensor_type", "location"],
+    #     },
+    # },
+    {
+        "name": "get_summary_of_data",
+        "description": "Use to get aggregation summary of sensor data for the given sensor query, time frame and aggregation interval",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sensor_query": {"type": "string"},
+                "method": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": ["Max", "Min", "AVG", "STAUS", "SUMMARY"],
+                        "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
+                    }
+                },
                 "time_from": {
                     "type": "string",
                     "description": "oldest timestamp from user in iso8601 format",
