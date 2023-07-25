@@ -209,7 +209,7 @@ class FunctionCallChain(ConversationChain):
                     with self._storage:
                         function_response = fuction_to_call(**function_args)
                 except TypeError as e:
-                    LOGGER.warning("GPT called function %s with incorrect arguments: %s", function_name, str(function_args))
+                    LOGGER.warning("GPT called function %s with incorrect arguments: %s", function_name, str(function_args), exc_info=e)
                     intermediate_messages.append(
                         FunctionMessage(name=function_name, content=json.dumps({"error": str(e)}))
                     )
