@@ -491,7 +491,9 @@ def get_sensor_report_chart(
     message["image"] = "https://shurutech.com/wp-content/uploads/2023/06/LangChain-Components.webp"
     message["custom"] = {}
     message["buttons"] = []
-    message["custom"]["chart"] = chart.to_dict()
+    message["custom"]["chart"] = json.loads(
+        chart.to_json()
+    )
 
     # if preview_image_url:
     #     message["image"] = preview_image_url

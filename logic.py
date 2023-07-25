@@ -288,7 +288,7 @@ Use "RH" as parameter when "humidity" is needed.
             )
         ),
         MessagesPlaceholder(variable_name="chat_history"),
-        HumanMessagePromptTemplate.from_template("Query: {input}"),
+        HumanMessagePromptTemplate.from_template("{input}"),
     ]
 )
 
