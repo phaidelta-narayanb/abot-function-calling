@@ -737,8 +737,12 @@ def get_units_summary(warehouse_query: str):
 
     for lbl, unit_row in warlvl_df.iterrows():
         name = unit_row["Unit Name"]  # or ''
-        # if unit_row['Unit Alias'] is not None:
-        #     name += '(%s)' % unit_row['Unit Alias']
+        if unit_row['Unit Alias'] is not None:
+            name = unit_row['Unit Alias']
+        else:
+            name = unit_row["Unit Name"]
+
+            # name += '(%s)' % unit_row['Unit Alias']
         response_text_summary += "`{}`, `{}`, `{}`\n".format(
             # unit_row['Unit Id'],
             name,
