@@ -1,9 +1,12 @@
 import requests
+from urllib.parse import urljoin
 from dotenv import load_dotenv
 import os
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Extra
 import time
+
+from requests.models import PreparedRequest
 
 
 load_dotenv()
@@ -12,6 +15,7 @@ FULFILLMENT_URL = os.getenv("FULFILLMENT_URL")
 
 GENESIS_URL = os.getenv("GENESIS_URL")
 
+CACHE_URL = os.getenv("CACHE_URL")
 
 GENESIS_HEADER = {"Authorization": os.getenv("GENESIS_AUTH_TOKEN")}
 
@@ -24,10 +28,15 @@ class RequestError(Exception):
     pass
 
 
+class ChatButton(BaseModel):
+    title: str
+    payload: str
+
+
 class ChatMessage(BaseModel):
     text: Optional[str] = None
     image: Optional[str] = None
-    buttons: Optional[List[Dict[str, Any]]] = None
+    buttons: Optional[List[ChatButton]] = None
     attachment: Optional[str] = None
     custom: Optional[Dict[str, Any]] = None
 
@@ -58,6 +67,13 @@ def get_api_response(url, params):
         raise RequestError(f"Error: {e}")
 
 
+def genesis_endpoint_path(api: str, format_kwargs={}, **params) -> str:
+    url = GENESIS_URL + api.format(**format_kwargs)
+    req = PreparedRequest()
+    req.prepare_url(url, params)
+    return req.url
+
+
 def get_genesis_response(api, params=None):
     try:
         url = GENESIS_URL + api
@@ -71,3 +87,7 @@ def get_genesis_response(api, params=None):
             )
     except requests.exceptions.RequestException as e:
         raise RequestError(f"Error: {e}")
+
+
+def generate_cache(data: bytes, filename: str):
+    pass

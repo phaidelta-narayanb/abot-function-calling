@@ -1,15 +1,15 @@
 import json
 import yaml
 
+import base64
 import logging
 import pandas as pd
-from datetime import datetime
 import api_request
-from api_request import StatusError, RequestError, ChatMessage
-from var_storage import Storage
+from api_request import ChatMessage, ChatButton, genesis_endpoint_path
 from typing import Optional, List, Tuple, Union, Dict
 from operator import itemgetter
 import plotly.graph_objects as pgo
+from enum import Enum
 
 
 from langchain.schema import Document
@@ -43,8 +43,17 @@ GENESIS_DATA_PREFIX = "/genesis/data"
 GENESIS_QUERY_PREFIX = "/genesis/query"
 
 
-AGGREGATION_INTERVALS = ["15M", "30M", "1H", "1D"]
+class AggregationInterval(str, Enum):
+    I_15M = "15M"
+    I_30M = "30M"
+    I_1H = "1H"
+    I_1D = "1D"
 
+    @classmethod
+    def list(cls):
+        return list(map(lambda c: c.value, cls))
+
+AGGREGATION_INTERVAL_DESCRIPTION = "Aggregation interval used to aggregate data points for the given interval, not the same as time range (eg. today). Only set if specified, else the default is 15M"
 
 SENSOR_TYPE_PARAM = {
     "type": "string",
@@ -92,52 +101,44 @@ genesis = [
                     "type": "string",
                     "description": "oldest timestamp from user in iso8601 format",
                 },
-                "methods": {
-                    "type": "array",
-                "items": {
-                    "type": "string",
-                    "enum": ["Max", "Min", "AVG", "STAUS", "SUMMARY"],
-                    "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
-                }},
                 "time_to": {
                     "type": "string",
                     "description": "latest timestamp from user in iso8601 format",
                 },
-                "agg_period": {
+                "agg_interval": {
                     "type": "string",
-                    "enum": AGGREGATION_INTERVALS,
-                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+                    "enum": AggregationInterval.list(),
+                    "description": AGGREGATION_INTERVAL_DESCRIPTION
                 },
             },
             "required": ["sensor_query", "time_from", "time_to"],
         },
     },
-    # Already commented 1
-    # {
-    #     "name": "save_report_pdf",
-    #     "description": "Use to save data for given time frame",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "sensor_type": SENSOR_TYPE_PARAM,
-    #             "location": UNIT_NAME_PARAM,
-    #             "agg_range": {
-    #                 "type": "string",
-    #                 "enum": ["15", "30", "1 day"],
-    #                 "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
-    #             },
-    #             "time_from": {
-    #                 "type": "string",
-    #                 "description": "oldest timestamp from user in iso8601 format",
-    #             },
-    #             "time_to": {
-    #                 "type": "string",
-    #                 "description": "latest timestamp from user in iso8601 format",
-    #             },
-    #         },
-    #         "required": ["sensor_type", "location"],
-    #     },
-    # },
+    {
+        "name": "download_report_as_format",
+        "description": "Use to provide report of sensor data for the given sensor query, time frame and aggregation interval, in the given file format",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sensor_query": {"type": "string"},
+                "time_from": {
+                    "type": "string",
+                    "description": "oldest timestamp from user in iso8601 format",
+                },
+                "time_to": {
+                    "type": "string",
+                    "description": "latest timestamp from user in iso8601 format",
+                },
+                "agg_interval": {
+                    "type": "string",
+                    "enum": AggregationInterval.list(),
+                    "description": AGGREGATION_INTERVAL_DESCRIPTION,
+                },
+                "file_format": {"type": "string", "enum": ["pdf", "xlsx"]},
+            },
+            "required": ["sensor_query", "time_from", "time_to"],
+        },
+    },
     {
         "name": "get_summary_of_data",
         "description": "Use to get aggregation summary of sensor data for the given sensor query, time frame and aggregation interval",
@@ -151,7 +152,7 @@ genesis = [
                         "type": "string",
                         "enum": ["Max", "Min", "Average"],
                         "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
-                    }
+                    },
                 },
                 "time_from": {
                     "type": "string",
@@ -161,10 +162,10 @@ genesis = [
                     "type": "string",
                     "description": "latest timestamp from user in iso8601 format",
                 },
-                "agg_period": {
+                "agg_interval": {
                     "type": "string",
-                    "enum": AGGREGATION_INTERVALS,
-                    "description": "aggregation is time period in which data is getting aggregated default 15 min aggregation",
+                    "enum": AggregationInterval.list(),
+                    "description": AGGREGATION_INTERVAL_DESCRIPTION,
                 },
             },
             "required": ["sensor_query", "methods", "time_from", "time_to"],
@@ -304,35 +305,44 @@ def _find_documents(
     return docs, distances
 
 
+def encode_image_uri(data: bytes, format="image/png") -> str:
+    img_base64 = base64.b64encode(data).decode()
+    return "data:%s;base64,%s" % (format, img_base64)
+
+
 _state_to_marker_color: Dict[str, str] = {
-    'normal': 'green',
-    'out_of_range': 'red',
-    'inactive': 'gray'
+    "normal": "green",
+    "out_of_range": "red",
+    "inactive": "gray",
 }
 
 
 def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
-    data, metric_name, measure_unit = itemgetter("dataset", "metric_name", "measure_unit")(sensor_data)
+    data, metric_name, measure_unit = itemgetter(
+        "dataset", "metric_name", "measure_unit"
+    )(sensor_data)
 
     df = pd.DataFrame(data)
-    df['x'] = pd.to_datetime(df['x']).dt.tz_convert(tz='Asia/Kolkata')
+    df["x"] = pd.to_datetime(df["x"]).dt.tz_convert(tz="Asia/Kolkata")
 
-    _custom_data = pd.concat([df["state"].str.title(), df['minmax'].apply(pd.Series)], axis=1)
+    _custom_data = pd.concat(
+        [df["state"].str.title(), df["minmax"].apply(pd.Series)], axis=1
+    )
 
     fig = pgo.Figure()
     fig.add_trace(
         pgo.Scatter(
-            x=df['x'],
-            y=df['y'],
+            x=df["x"],
+            y=df["y"],
             customdata=_custom_data,
-            mode='lines+markers',
-            line_shape='spline',
+            mode="lines+markers",
+            line_shape="spline",
             line={"color": "black"},
             name=metric_name,
             marker=dict(
                 symbol="circle",
                 size=8,
-                color=df["state"].map(lambda s: s.lower()).map(_state_to_marker_color)
+                color=df["state"].map(lambda s: s.lower()).map(_state_to_marker_color),
             ),
             hovertemplate=f"%{{y}} {measure_unit[0]} (%{{customdata[0]}})<br>Low: %{{customdata[1]:.2f}}  High: %{{customdata[2]:.2f}}<br><extra></extra>",
         )
@@ -340,12 +350,17 @@ def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
 
     fig.update_layout(
         xaxis_title="Time",
-        yaxis_title='%s (%s)' % tuple(measure_unit[::-1]),
+        yaxis_title="%s (%s)" % tuple(measure_unit[::-1]),
         title="%s for %s" % (measure_unit[-1], metric_name),
-        hovermode='x unified'
+        hovermode="x unified",
     )
 
     return fig
+
+
+def _generate_plotly_preview_image(fig: pgo.Figure) -> str:
+    img = fig.to_image(format="svg", width=320, height=180)
+    return encode_image_uri(img, format="image/svg")
 
 
 def get_sensor_info(
@@ -465,13 +480,16 @@ def get_unit_list(location: str = None, format: str = "markdown_list"):
 
 
 def _get_sensor_data(
-    sensor_query: str, time_from: str, time_to: str, agg_period: str = "15M"
+    sensor_query: str,
+    time_from: str,
+    time_to: str,
+    agg_interval: AggregationInterval = AggregationInterval.I_15M,
 ) -> dict:
     sensor_id_dict = get_sensor_id(sensor_query)
     para = {
         "start_time": time_from,
         "end_time": time_to,
-        "interval": agg_period,
+        "interval": agg_interval,
     }
 
     return api_request.get_genesis_response(
@@ -480,58 +498,89 @@ def _get_sensor_data(
 
 
 def get_sensor_report_chart(
-    sensor_query: str, time_from: str, time_to: str, agg_period: str = "15M"
+    sensor_query: str,
+    time_from: str,
+    time_to: str,
+    agg_interval: AggregationInterval = AggregationInterval.I_15M,
 ) -> ChatMessage:
-    data = _get_sensor_data(sensor_query, time_from, time_to, agg_period)
+    data = _get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
     chart = _convert_genesis_sensor_data_to_plotly(data)
 
     message = dict()
-    message["text"] = "Report"
-    message["image"] = "https://shurutech.com/wp-content/uploads/2023/06/LangChain-Components.webp"
     message["custom"] = {}
     message["buttons"] = []
-    message["custom"]["chart"] = json.loads(
-        chart.to_json()
+
+    message["text"] = "Report: %s [%s till %s, %s interval]" % (
+        chart.layout.title.text,
+        pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+        pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+        agg_interval,
     )
 
-    # if preview_image_url:
-    #     message["image"] = preview_image_url
-    # if interactive_plot:
-    #     message["custom"]["chart"] = interactive_plot
-    #     message["buttons"].append(
-    #         {"title": "Download PDF", "payload": "Download PDF report of the chart"}
-    #     )
+    try:
+        message["image"] = _generate_plotly_preview_image(chart)
+    except Exception as e:
+        LOGGER.warning("Generating preview failed:", exc_info=e)
+
+    message["custom"]["chart"] = json.loads(chart.to_json())
+
+    message["buttons"].extend(
+        [
+            ChatButton(
+                title="Download PDF", payload="Download PDF report of the chart"
+            ),
+            ChatButton(
+                title="Download XLSX", payload="Download XLSX report of the chart"
+            ),
+        ]
+    )
 
     return ChatMessage.parse_obj(message)
 
 
-# TODO
-def save_report_pdf(
-    sensor_type: str, location: str, agg_range: str = 15, time_from=None, time_to=None
+def download_report_as_format(
+    sensor_query: str,
+    time_from: str,
+    time_to: str,
+    agg_interval: AggregationInterval = AggregationInterval.I_15M,
+    file_format: str = "pdf",
 ):
-    sensor_id = get_sensor_id(sensor_type, location)
+    sensor_id_dict = get_sensor_id(sensor_query)
+    para = {
+        "start_time": time_from,
+        "end_time": time_to,
+        "interval": agg_interval,
+    }
+
+    _report_download_endpoint = genesis_endpoint_path(
+        "/report/metric/{sensor_id}/{file_format}",
+        format_kwargs={**sensor_id_dict, "file_format": file_format},
+        **para,
+    )
+
     return ChatMessage(
-        text=f"downloading pdf report for sensor_id : {sensor_id} for time duration of {time_from} to {time_to} agg at {agg_range}"
+        text="Report is ready to download", attachment=_report_download_endpoint
     )
 
 
 # TODO: Pass final value only, use python with aggregation api
 
+
 def get_summary_of_data(
     sensor_query: str,
-    methods: list,
+    methods: List[str],
     time_from: str = None,
     time_to: str = None,
-    agg_period: str = '15M' # Make it ENUM
+    agg_interval: AggregationInterval = AggregationInterval.I_15M,
 ):
-    sensor_data = _get_sensor_data(sensor_query, time_from, time_to, agg_period)
+    sensor_data = _get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
     # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
     if isinstance(methods, str):
         methods = [methods]
 
-    data = sensor_data['dataset']
+    data = sensor_data["dataset"]
 
     df = pd.DataFrame.from_dict(data)
     df = df[["x", "y", "state"]]
@@ -545,7 +594,7 @@ def get_summary_of_data(
     result = {}
 
     for method in methods:
-        result[method]=function[method]
+        result[method] = function[method]
     return result
 
 
