@@ -116,7 +116,7 @@ class FunctionCallChain(ConversationChain):
             # Did the function return CONTINUE even after finishing the loop?
             else:
                 if parsed_result == CONTINUE:
-                    result = ChatMessage(text="Error: Too many iterations")
+                    raise TimeoutError("Stuck in loop for too many iterations (couldn't get result within %d iterations)" % MAX_QUERY_ITERS)
         except Exception as e:
             LOGGER.exception("Uncaught exception when running user prompt:", exc_info=e)
             result = ChatMessage(
