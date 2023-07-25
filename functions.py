@@ -520,7 +520,7 @@ def save_report_pdf(
 
 def get_summary_of_data(
     sensor_query: str,
-    methods: str,
+    methods: list,
     time_from: str = None,
     time_to: str = None,
     agg_period: str = '15M' # Make it ENUM
@@ -528,6 +528,8 @@ def get_summary_of_data(
     sensor_data = _get_sensor_data(sensor_query, time_from, time_to, agg_period)
 
     # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
+    if isinstance(methods, str):
+        methods = [methods]
 
     data = sensor_data['dataset']
 
