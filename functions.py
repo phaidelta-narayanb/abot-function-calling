@@ -53,6 +53,7 @@ class AggregationInterval(str, Enum):
     def list(cls):
         return list(map(lambda c: c.value, cls))
 
+
 AGGREGATION_INTERVAL_DESCRIPTION = "Aggregation interval used to aggregate data points for the given interval, not the same as time range (eg. today). Only set if specified, else the default is 15M"
 
 SENSOR_TYPE_PARAM = {
@@ -108,7 +109,7 @@ genesis = [
                 "agg_interval": {
                     "type": "string",
                     "enum": AggregationInterval.list(),
-                    "description": AGGREGATION_INTERVAL_DESCRIPTION
+                    "description": AGGREGATION_INTERVAL_DESCRIPTION,
                 },
             },
             "required": ["sensor_query", "time_from", "time_to"],
@@ -318,12 +319,25 @@ _state_to_marker_color: Dict[str, str] = {
 
 
 def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
-    data, metric_name, measure_unit = itemgetter(
-        "dataset", "metric_name", "measure_unit"
+    data, metric_name, measure_unit, control_limits, threshold = itemgetter(
+        "dataset", "metric_name", "measure_unit", "control_limits", "threshold"
     )(sensor_data)
+
+    MTR_LTL = None
+    MTR_UTL = None
 
     df = pd.DataFrame(data)
     df["x"] = pd.to_datetime(df["x"]).dt.tz_convert(tz="Asia/Kolkata")
+    df["lcl"] = control_limits.get("LCL")
+    df["ucl"] = control_limits.get("UCL")
+
+    if threshold is not None:
+        if threshold["lower"] is not None:
+            MTR_LTL = float(threshold["lower"])
+            df["lth"] = MTR_LTL
+        if threshold["upper"] is not None:
+            MTR_UTL = float(threshold["upper"])
+            df["uth"] = MTR_UTL
 
     _custom_data = pd.concat(
         [df["state"].str.title(), df["minmax"].apply(pd.Series)], axis=1
@@ -343,6 +357,7 @@ def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
                 symbol="circle",
                 size=8,
                 color=df["state"].map(lambda s: s.lower()).map(_state_to_marker_color),
+                opacity=0.9,
             ),
             hovertemplate=f"%{{y}} {measure_unit[0]} (%{{customdata[0]}})<br>Low: %{{customdata[1]:.2f}}  High: %{{customdata[2]:.2f}}<br><extra></extra>",
         )
@@ -354,6 +369,60 @@ def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
         title="%s for %s" % (measure_unit[-1], metric_name),
         hovermode="x unified",
     )
+
+    ## Threshold lines
+
+    # UCL
+    fig.add_trace(
+        pgo.Scatter(
+            x=df["x"],
+            y=df["ucl"],
+            name="UCL",
+            line_width=1,
+            line_color="blue",
+            line_dash="dashdot",
+            mode="lines",
+        )
+    )
+
+    # LCL
+    fig.add_trace(
+        pgo.Scatter(
+            x=df["x"],
+            y=df["lcl"],
+            name="LCL",
+            line_width=1,
+            line_color="blue",
+            line_dash="dashdot",
+            mode="lines",
+        )
+    )
+
+    if MTR_UTL is not None:
+        # UTL
+        fig.add_trace(
+            pgo.Scatter(
+                x=df["x"],
+                y=df["uth"],
+                name="Upper Limit",
+                line_width=1,
+                line_color="red",
+                mode="lines",
+            )
+        )
+
+    if MTR_LTL is not None:
+        # LTL
+        fig.add_trace(
+            pgo.Scatter(
+                x=df["x"],
+                y=df["lth"],
+                name="Lower Limit",
+                line_width=1,
+                line_color="red",
+                mode="lines",
+            )
+        )
 
     return fig
 
@@ -517,7 +586,9 @@ def get_sensor_report_chart(
     try:
         message["image"] = _generate_plotly_preview_image(chart)
     except Exception as e:
-        message["image"] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
+        message[
+            "image"
+        ] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
         LOGGER.warning("Generating preview failed:", exc_info=e)
 
     message["custom"]["chart"] = json.loads(chart.to_json())
