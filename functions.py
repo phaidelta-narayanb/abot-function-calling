@@ -359,8 +359,8 @@ def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
 
 
 def _generate_plotly_preview_image(fig: pgo.Figure) -> str:
-    img = fig.to_image(format="svg", width=320, height=180)
-    return encode_image_uri(img, format="image/svg")
+    img = fig.to_image(format="svg", width=640, height=360)
+    return encode_image_uri(img, format="image/svg+xml")
 
 
 def get_sensor_info(
@@ -377,7 +377,6 @@ def get_sensor_info(
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
-    print("Sensor docs:", match_docs, distances)
     if single_result:
         return _decode_document(match_docs[0])
     else:
@@ -391,7 +390,6 @@ def get_sensor_id(sensor_query: str, return_name: bool = False):
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
-    print("Sensor docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
     response = {"sensor_id": doc_content["sensor_id"]}
     if return_name:
@@ -406,7 +404,6 @@ def get_unit_id(unit_query: str):
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Unit for query '{unit_query}' not found")
-    print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
     return {"unit_id": doc_content["unit_id"]}
 
@@ -418,7 +415,6 @@ def get_warehouse_id(warehouse_query: str):
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
-    print("Warehouse docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
     return {"warehouse_id": doc_content["location_id"]}
 
@@ -521,6 +517,7 @@ def get_sensor_report_chart(
     try:
         message["image"] = _generate_plotly_preview_image(chart)
     except Exception as e:
+        message["image"] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
         LOGGER.warning("Generating preview failed:", exc_info=e)
 
     message["custom"]["chart"] = json.loads(chart.to_json())
@@ -642,7 +639,6 @@ def get_unit_status(unit_query: str):
     )
     if len(match_docs) == 0:
         raise NotFoundError(f"Unit for query '{unit_query}' not found")
-    print("Unit docs:", match_docs, distances)
     doc_content = _decode_document(match_docs[0])
     return doc_content  # NOTE: This data ISN'T from LIVE DB!
 
