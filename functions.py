@@ -511,7 +511,7 @@ def get_sensor_report_chart(
         chart.layout.title.text,
         pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
         pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-        agg_interval,
+        agg_interval.value,
     )
 
     try:
