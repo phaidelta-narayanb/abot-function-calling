@@ -319,7 +319,6 @@ _state_to_marker_color: Dict[str, str] = {
 
 
 def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
-    print("")
     data, metric_name, measure_unit, control_limits, threshold = itemgetter(
         "dataset", "metric_name", "measure_unit", "control_limits", "threshold"
     )(sensor_data)
@@ -571,8 +570,10 @@ def get_sensor_report_chart(
 ) -> ChatMessage:
     data = _get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
+    if data is None or data.get('dataset') is None:
+        return ChatMessage(text="No data is available for the selected time range")
+
     chart = _convert_genesis_sensor_data_to_plotly(data)
-    chart.show()
 
     message = dict()
     message["custom"] = {}
@@ -645,6 +646,9 @@ def get_summary_of_data(
     agg_interval: AggregationInterval = AggregationInterval.I_15M,
 ):
     sensor_data = _get_sensor_data(sensor_query, time_from, time_to, agg_interval)
+
+    if sensor_data is None or sensor_data.get('dataset') is None:
+        return ChatMessage(text="No data is available for the selected time range")
 
     # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
     if isinstance(methods, str):
