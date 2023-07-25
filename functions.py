@@ -149,7 +149,7 @@ genesis = [
                     "type": "array",
                     "items": {
                         "type": "string",
-                        "enum": ["Max", "Min", "AVG", "STAUS", "SUMMARY"],
+                        "enum": ["Max", "Min", "Average"],
                         "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
                     }
                 },
@@ -531,8 +531,6 @@ def get_summary_of_data(
 
     data = sensor_data['dataset']
 
-    print("Data :",data)
-
     df = pd.DataFrame.from_dict(data)
     df = df[["x", "y", "state"]]
     df = df.rename(columns={"x": "timestamp", "y": "value", "state": "status"})
@@ -540,7 +538,7 @@ def get_summary_of_data(
     function = {
         "Max": df["value"].max(),
         "Min": df["value"].min(),
-        "AVG": df["value"].mean(),
+        "Average": df["value"].mean(),
     }
     result = {}
 
