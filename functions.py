@@ -210,7 +210,7 @@ genesis = [
     },
     {
         "name": "get_sensor_list",
-        "description": "Use to get list of sensor information. It returns list of all sensor information",
+        "description": "Use to get list of sensor information. It returns list of all sensor information, can be used to get status of sensors in a unit or warehouse also.",
         "parameters": {
             "type": "object",
             "properties": {"sensor_query": {"type": "string"}},
@@ -319,6 +319,7 @@ _state_to_marker_color: Dict[str, str] = {
 
 
 def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
+    print("")
     data, metric_name, measure_unit, control_limits, threshold = itemgetter(
         "dataset", "metric_name", "measure_unit", "control_limits", "threshold"
     )(sensor_data)
@@ -327,7 +328,7 @@ def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
     MTR_UTL = None
 
     df = pd.DataFrame(data)
-    df["x"] = pd.to_datetime(df["x"]).dt.tz_convert(tz="Asia/Kolkata")
+    df["x"] = pd.to_datetime(df["x"], format='mixed').dt.tz_convert(tz="Asia/Kolkata")
     df["lcl"] = control_limits.get("LCL")
     df["ucl"] = control_limits.get("UCL")
 
@@ -571,6 +572,7 @@ def get_sensor_report_chart(
     data = _get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
     chart = _convert_genesis_sensor_data_to_plotly(data)
+    chart.show()
 
     message = dict()
     message["custom"] = {}
@@ -580,7 +582,7 @@ def get_sensor_report_chart(
         chart.layout.title.text,
         pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
         pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-        agg_interval.value,
+        str(agg_interval),
     )
 
     try:
