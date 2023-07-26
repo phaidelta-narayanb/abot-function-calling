@@ -30,7 +30,7 @@ from langchain.schema.messages import (
 from langchain.callbacks.manager import CallbackManagerForChainRun
 
 
-import functions
+from functions import Function , genesis
 from var_storage import Storage
 from api_request import ChatMessage
 
@@ -57,6 +57,7 @@ CHAT_HISTORY_WINDOW_SIZE = 6
 
 MAX_CHARACTERS_IN_BAD_TEXT = 500
 
+functions = Function()
 
 available_functions = {
     "get_sensor_report_chart": functions.get_sensor_report_chart,
@@ -305,6 +306,6 @@ chain = FunctionCallChain(
     ),
     memory=_conv_memory,
     prompt=PROMPT_FORMAT,
-    llm_kwargs=dict(functions=functions.genesis, function_call="auto"),
+    llm_kwargs=dict(functions= genesis, function_call="auto"),
     functions_map=available_functions,
 )

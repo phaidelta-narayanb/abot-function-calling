@@ -451,32 +451,6 @@ def get_sensor_info(
     else:
         return [_decode_document(doc) for doc in match_docs]
 
-
-def get_sensor_id(sensor_query: str, return_name: bool = False):
-    """Returns only the sensor id"""
-    match_docs, distances = _find_documents(
-        sensor_query, type="genesis/sensor"  # Find only sensors
-    )
-    if len(match_docs) == 0:
-        raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
-    doc_content = _decode_document(match_docs[0])
-    response = {"sensor_id": doc_content["sensor_id"]}
-    if return_name:
-        response["sensor_name"] = doc_content["sensor_given_name"]
-    return response
-
-
-def get_unit_id(unit_query: str):
-    """Returns only the unit id"""
-    match_docs, distances = _find_documents(
-        unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
-    )
-    if len(match_docs) == 0:
-        raise NotFoundError(f"Unit for query '{unit_query}' not found")
-    doc_content = _decode_document(match_docs[0])
-    return {"unit_id": doc_content["unit_id"]}
-
-
 def get_warehouse_id(warehouse_query: str):
     """Returns only the warehouse(location) id"""
     match_docs, distances = _find_documents(
@@ -486,42 +460,6 @@ def get_warehouse_id(warehouse_query: str):
         raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
     doc_content = _decode_document(match_docs[0])
     return {"warehouse_id": doc_content["location_id"]}
-
-
-def get_sensor_list(sensor_query: str):
-    responses = []
-    LOGGER.info("Fetching list of all sensors")
-    for sensor in get_sensor_info(
-        sensor_query=sensor_query, single_result=False, max_results=20
-    ):
-        (
-            sensor_id,
-            sensor_name,
-            sensor_measure_unit,
-            sensor_value,
-            sensor_health,
-        ) = itemgetter(
-            "sensor_id",
-            "sensor_given_name",
-            "sensor_measure_unit",
-            "sensor_value",
-            "sensor_health_state",
-        )(
-            sensor
-        )
-
-        responses.append(
-            {
-                "sensor_id": sensor_id,
-                "sensor_name": sensor_name,
-                "measure_unit": sensor_measure_unit,
-                "last_value": sensor_value,
-                "health_state": sensor_health,
-            }
-        )
-        LOGGER.info("Got sensor %d info", sensor_id)
-    return responses
-
 
 # Unused (for now)
 def get_unit_list(location: str = None, format: str = "markdown_list"):
@@ -544,223 +482,288 @@ def get_unit_list(location: str = None, format: str = "markdown_list"):
         raise NotFoundError("No Unit found")
 
 
-def _get_sensor_data(
-    sensor_query: str,
-    time_from: str,
-    time_to: str,
-    agg_interval: AggregationInterval = AggregationInterval.I_15M,
-) -> dict:
-    sensor_id_dict = get_sensor_id(sensor_query)
-    para = {
-        "start_time": time_from,
-        "end_time": time_to,
-        "interval": agg_interval,
-    }
-
-    return api_request.get_genesis_response(
-        api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
-    )
 
 
-def get_sensor_report_chart(
-    sensor_query: str,
-    time_from: str,
-    time_to: str,
-    agg_interval: AggregationInterval = AggregationInterval.I_15M,
-) -> ChatMessage:
-    data = _get_sensor_data(sensor_query, time_from, time_to, agg_interval)
+class Function():
 
-    if data is None or data.get('dataset') is None:
-        return ChatMessage(text="No data is available for the selected time range")
+    def get_sensor_report_chart(
+        self,
+        sensor_query: str,
+        time_from: str,
+        time_to: str,
+        agg_interval: AggregationInterval = AggregationInterval.I_15M,
+    ) -> ChatMessage:
+        data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
-    chart = _convert_genesis_sensor_data_to_plotly(data)
+        if data is None or data.get('dataset') is None:
+            return ChatMessage(text="No data is available for the selected time range")
 
-    message = dict()
-    message["custom"] = {}
-    message["buttons"] = []
+        chart = _convert_genesis_sensor_data_to_plotly(data)
 
-    message["text"] = "Report: %s [%s till %s, %s interval]" % (
-        chart.layout.title.text,
-        pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-        pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-        str(agg_interval),
-    )
+        message = dict()
+        message["custom"] = {}
+        message["buttons"] = []
 
-    try:
-        message["image"] = _generate_plotly_preview_image(chart)
-    except Exception as e:
-        message[
-            "image"
-        ] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
-        LOGGER.warning("Generating preview failed:", exc_info=e)
-
-    message["custom"]["chart"] = json.loads(chart.to_json())
-
-    message["buttons"].extend(
-        [
-            ChatButton(
-                title="Download PDF", payload="Download PDF report of the chart"
-            ),
-            ChatButton(
-                title="Download XLSX", payload="Download XLSX report of the chart"
-            ),
-        ]
-    )
-
-    return ChatMessage.parse_obj(message)
-
-
-def download_report_as_format(
-    sensor_query: str,
-    time_from: str,
-    time_to: str,
-    agg_interval: AggregationInterval = AggregationInterval.I_15M,
-    file_format: str = "pdf",
-):
-    sensor_id_dict = get_sensor_id(sensor_query)
-    para = {
-        "start_time": time_from,
-        "end_time": time_to,
-        "interval": agg_interval,
-    }
-
-    _report_download_endpoint = genesis_endpoint_path(
-        "/report/metric/{sensor_id}/{file_format}",
-        format_kwargs={**sensor_id_dict, "file_format": file_format},
-        **para,
-    )
-
-    return ChatMessage(
-        text="Report is ready to download", attachment=_report_download_endpoint
-    )
-
-
-# TODO: Pass final value only, use python with aggregation api
-
-
-def get_summary_of_data(
-    sensor_query: str,
-    methods: List[str],
-    time_from: str = None,
-    time_to: str = None,
-    agg_interval: AggregationInterval = AggregationInterval.I_15M,
-):
-    sensor_data = _get_sensor_data(sensor_query, time_from, time_to, agg_interval)
-
-    if sensor_data is None or sensor_data.get('dataset') is None:
-        return ChatMessage(text="No data is available for the selected time range")
-
-    # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
-    if isinstance(methods, str):
-        methods = [methods]
-
-    data = sensor_data["dataset"]
-
-    df = pd.DataFrame.from_dict(data)
-    df = df[["x", "y", "state"]]
-    df = df.rename(columns={"x": "timestamp", "y": "value", "state": "status"})
-
-    function = {
-        "Max": df["value"].max(),
-        "Min": df["value"].min(),
-        "Average": df["value"].mean(),
-    }
-    result = {}
-
-    for method in methods:
-        result[method] = function[method]
-    return result
-
-
-def get_sensor_status(sensor_query: str):
-    responses = []
-    sensor_list = get_sensor_info(
-        sensor_query=sensor_query,
-        single_result=False,
-        max_results=MAX_SENSORS_IN_STATUS,
-    )
-    for sensor in sensor_list:
-        (
-            sensor_id,
-            sensor_name,
-            sensor_measure_unit,
-            sensor_health,
-            sensor_value,
-        ) = itemgetter(
-            "sensor_id",
-            "sensor_given_name",
-            "sensor_measure_unit",
-            "sensor_health_state",
-            "sensor_value",
-        )(
-            sensor
+        message["text"] = "Report: %s [%s till %s, %s interval]" % (
+            chart.layout.title.text,
+            pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+            pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+            str(agg_interval),
         )
 
-        LOGGER.info("Fetching status for sensor %s (%d)", sensor_name, sensor_id)
-        responses.append(
-            {
-                "sensor_name": sensor_name,
-                "measure_unit": sensor_measure_unit,
-                "last_value": sensor_value,
-                "health_state": sensor_health,
-            }
-        )
-        LOGGER.info("Got sensor %d (value: %s)", sensor_id, str(sensor_value))
+        try:
+            message["image"] = _generate_plotly_preview_image(chart)
+        except Exception as e:
+            message[
+                "image"
+            ] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
+            LOGGER.warning("Generating preview failed:", exc_info=e)
 
-    return responses
+        message["custom"]["chart"] = json.loads(chart.to_json())
 
-
-def get_unit_status(unit_query: str):
-    match_docs, distances = _find_documents(
-        unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
-    )
-    if len(match_docs) == 0:
-        raise NotFoundError(f"Unit for query '{unit_query}' not found")
-    doc_content = _decode_document(match_docs[0])
-    return doc_content  # NOTE: This data ISN'T from LIVE DB!
-
-
-def get_units_summary(warehouse_query: str):
-    warehouse_id_dict = get_warehouse_id(warehouse_query)
-    response = api_request.get_genesis_response(
-        api=f"/metrics/warehouse/{warehouse_id_dict['warehouse_id']}"
-    )
-    response_text_summary = ""
-
-    response_text_summary += "# Warehouse-level units\n"
-    warlvl_sensors = response["wv_unit_summary"]
-
-    warlvl_df = pd.DataFrame(warlvl_sensors)
-
-    if len(warlvl_df) == 0:
-        return "No units are present in this warehouse"
-
-    response_text_summary += (
-        "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
-    )
-
-    for lbl, unit_row in warlvl_df.iterrows():
-        # name = unit_row["Unit Name"]  # or ''
-        if unit_row['Unit Alias'] is not None:
-            name = unit_row['Unit Alias']
-        else:
-            name = unit_row["Unit Name"]
-
-            # name += '(%s)' % unit_row['Unit Alias']
-        response_text_summary += "`{}`, `{}`, `{}`\n".format(
-            # unit_row['Unit Id'],
-            name,
-            unit_row["Value"],
-            unit_row["State"],
+        message["buttons"].extend(
+            [
+                ChatButton(
+                    title="Download PDF", payload="Download PDF report of the chart"
+                ),
+                ChatButton(
+                    title="Download XLSX", payload="Download XLSX report of the chart"
+                ),
+            ]
         )
 
-    return response_text_summary
+        return ChatMessage.parse_obj(message)
 
 
-def get_warehouse_summary(warehouse_query: str):
-    """Information about the warehouse (attendance, power, etc.)"""
-    warehouse_id_dict = get_warehouse_id(warehouse_query)
-    response = api_request.get_genesis_response(
-        api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary"
-    )
-    return response
+    def download_report_as_format(
+        self,
+        sensor_query: str,
+        time_from: str,
+        time_to: str,
+        agg_interval: AggregationInterval = AggregationInterval.I_15M,
+        file_format: str = "pdf",
+    ):
+        sensor_id_dict = self.get_sensor_id(sensor_query)
+        para = {
+            "start_time": time_from,
+            "end_time": time_to,
+            "interval": agg_interval,
+        }
+
+        _report_download_endpoint = genesis_endpoint_path(
+            "/report/metric/{sensor_id}/{file_format}",
+            format_kwargs={**sensor_id_dict, "file_format": file_format},
+            **para,
+        )
+
+        return ChatMessage(
+            text="Report is ready to download", attachment=_report_download_endpoint
+        )
+
+
+    # TODO: Pass final value only, use python with aggregation api
+
+
+    def get_summary_of_data(
+        self,
+        sensor_query: str,
+        methods: List[str],
+        time_from: str = None,
+        time_to: str = None,
+        agg_interval: AggregationInterval = AggregationInterval.I_15M,
+    ):
+        sensor_data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
+
+        if sensor_data is None or sensor_data.get('dataset') is None:
+            return ChatMessage(text="No data is available for the selected time range")
+
+        # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
+        if isinstance(methods, str):
+            methods = [methods]
+
+        data = sensor_data["dataset"]
+
+        df = pd.DataFrame.from_dict(data)
+        df = df[["x", "y", "state"]]
+        df = df.rename(columns={"x": "timestamp", "y": "value", "state": "status"})
+
+        function = {
+            "Max": df["value"].max(),
+            "Min": df["value"].min(),
+            "Average": df["value"].mean(),
+        }
+        result = {}
+
+        for method in methods:
+            result[method] = function[method]
+        return result
+
+
+    def get_sensor_status(self,sensor_query: str):
+        responses = []
+        sensor_list = get_sensor_info(
+            sensor_query=sensor_query,
+            single_result=False,
+            max_results=MAX_SENSORS_IN_STATUS,
+        )
+        for sensor in sensor_list:
+            (
+                sensor_id,
+                sensor_name,
+                sensor_measure_unit,
+                sensor_health,
+                sensor_value,
+            ) = itemgetter(
+                "sensor_id",
+                "sensor_given_name",
+                "sensor_measure_unit",
+                "sensor_health_state",
+                "sensor_value",
+            )(
+                sensor
+            )
+
+            LOGGER.info("Fetching status for sensor %s (%d)", sensor_name, sensor_id)
+            responses.append(
+                {
+                    "sensor_name": sensor_name,
+                    "measure_unit": sensor_measure_unit,
+                    "last_value": sensor_value,
+                    "health_state": sensor_health,
+                }
+            )
+            LOGGER.info("Got sensor %d (value: %s)", sensor_id, str(sensor_value))
+
+        return responses
+
+
+    def get_unit_status(self, unit_query: str):
+        match_docs, distances = _find_documents(
+            unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
+        )
+        if len(match_docs) == 0:
+            raise NotFoundError(f"Unit for query '{unit_query}' not found")
+        doc_content = _decode_document(match_docs[0])
+        return doc_content  # NOTE: This data ISN'T from LIVE DB!
+
+
+    def get_units_summary(self, warehouse_query: str):
+        warehouse_id_dict = get_warehouse_id(warehouse_query)
+        response = api_request.get_genesis_response(
+            api=f"/metrics/warehouse/{warehouse_id_dict['warehouse_id']}"
+        )
+        response_text_summary = ""
+
+        response_text_summary += "# Warehouse-level units\n"
+        warlvl_sensors = response["wv_unit_summary"]
+
+        warlvl_df = pd.DataFrame(warlvl_sensors)
+
+        if len(warlvl_df) == 0:
+            return "No units are present in this warehouse"
+
+        response_text_summary += (
+            "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
+        )
+
+        for lbl, unit_row in warlvl_df.iterrows():
+            # name = unit_row["Unit Name"]  # or ''
+            if unit_row['Unit Alias'] is not None:
+                name = unit_row['Unit Alias']
+            else:
+                name = unit_row["Unit Name"]
+
+                # name += '(%s)' % unit_row['Unit Alias']
+            response_text_summary += "`{}`, `{}`, `{}`\n".format(
+                # unit_row['Unit Id'],
+                name,
+                unit_row["Value"],
+                unit_row["State"],
+            )
+
+        return response_text_summary
+
+
+    def get_warehouse_summary(self, warehouse_query: str):
+        """Information about the warehouse (attendance, power, etc.)"""
+        warehouse_id_dict = get_warehouse_id(warehouse_query)
+        response = api_request.get_genesis_response(
+            api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary"
+        )
+        return response
+
+
+    def get_sensor_list(self, sensor_query: str):
+        responses = []
+        LOGGER.info("Fetching list of all sensors")
+        for sensor in get_sensor_info(
+            sensor_query=sensor_query, single_result=False, max_results=20
+        ):
+            (
+                sensor_id,
+                sensor_name,
+                sensor_measure_unit,
+                sensor_value,
+                sensor_health,
+            ) = itemgetter(
+                "sensor_id",
+                "sensor_given_name",
+                "sensor_measure_unit",
+                "sensor_value",
+                "sensor_health_state",
+            )(
+                sensor
+            )
+
+            responses.append(
+                {
+                    "sensor_id": sensor_id,
+                    "sensor_name": sensor_name,
+                    "measure_unit": sensor_measure_unit,
+                    "last_value": sensor_value,
+                    "health_state": sensor_health,
+                }
+            )
+            LOGGER.info("Got sensor %d info", sensor_id)
+        return responses
+
+    def get_sensor_id(self, sensor_query: str, return_name: bool = False):
+        """Returns only the sensor id"""
+        match_docs, distances = _find_documents(
+            sensor_query, type="genesis/sensor"  # Find only sensors
+        )
+        if len(match_docs) == 0:
+            raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
+        doc_content = _decode_document(match_docs[0])
+        response = {"sensor_id": doc_content["sensor_id"]}
+        if return_name:
+            response["sensor_name"] = doc_content["sensor_given_name"]
+        return response
+
+
+    def get_unit_id(self, unit_query: str):
+        """Returns only the unit id"""
+        match_docs, distances = _find_documents(
+            unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
+        )
+        if len(match_docs) == 0:
+            raise NotFoundError(f"Unit for query '{unit_query}' not found")
+        doc_content = _decode_document(match_docs[0])
+        return {"unit_id": doc_content["unit_id"]}
+
+    def _get_sensor_data(self,
+        sensor_query: str,
+        time_from: str,
+        time_to: str,
+        agg_interval: AggregationInterval = AggregationInterval.I_15M,
+    ) -> dict:
+        sensor_id_dict = self.get_sensor_id(sensor_query)
+        para = {
+            "start_time": time_from,
+            "end_time": time_to,
+            "interval": agg_interval,
+        }
+
+        return api_request.get_genesis_response(
+            api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
+        )
