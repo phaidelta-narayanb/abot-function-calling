@@ -234,7 +234,7 @@ genesis = [
     # },
     {
         "name": "get_units_summary",
-        "description": "Use for getting units summary or unit list of a warehouse (eg. Verna warehouse unit status, how is the x warehouse faring?). `value` is count of sensor out of range. Use for individual unit status, count also.",
+        "description": "Use for getting units summary or unit list of a warehouse (eg. Verna warehouse unit status, how is the x warehouse faring?). `value` is count of sensor out of range. Use for individual unit status, count also. Prioritize out_of_range units to top.",
         "parameters": {
             "type": "object",
             "properties": {"warehouse_query": {"type": "string"}},
