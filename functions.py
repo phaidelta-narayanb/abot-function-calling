@@ -10,7 +10,7 @@ from operator import itemgetter
 import plotly.graph_objects as pgo
 from enum import Enum
 
-from logger import LOGGER, log_info
+from logger import LOGGER
 from langchain.schema import Document
 
 """
