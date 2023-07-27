@@ -2,14 +2,12 @@ import os
 import logging
 from dotenv import load_dotenv
 import openai
-from openai.error import ServiceUnavailableError
 import json
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional, List, Union, Callable, Tuple
+from typing import Dict, Any, Optional, List, Union, Callable
 
-from pydantic import Extra, Field, root_validator, ValidationError
+from pydantic import ValidationError
 
-from langchain.chat_models.base import BaseChatModel
 from langchain.chat_models.openai import ChatOpenAI
 from langchain.memory import ConversationBufferWindowMemory
 from langchain.chains import ConversationChain
@@ -22,10 +20,8 @@ from langchain.prompts import (
 )
 from langchain.schema import LLMResult, ChatGeneration
 from langchain.schema.messages import (
-    HumanMessage,
     AIMessage,
     FunctionMessage,
-    SystemMessage,
 )
 from langchain.callbacks.manager import CallbackManagerForChainRun
 
@@ -72,6 +68,7 @@ available_functions = {
     "get_units_summary": functions.get_units_summary,
     "get_warehouse_summary": functions.get_warehouse_summary,
     "get_sensor_list": functions.get_sensor_list,
+    "get_sensor_status_filtered_by_health_status": functions.get_sensor_status_filtered_by_health_status,
     # "get_unit_list": functions.get_unit_list
 }
 
@@ -126,7 +123,7 @@ class FunctionCallChain(ConversationChain):
         except Exception as e:
             LOGGER.exception("Uncaught exception when running user prompt:", exc_info=e)
             result = ChatMessage(
-                text="An error occured processing the request:\n> {}: {}\n\nPlease report this issue to the PhAIdelta admin.".format(
+                text="An error occurred processing the request:\n> {}: {}\n\nPlease report this issue to the PhAIdelta admin.".format(
                     type(e).__name__, str(e)
                 )
             )

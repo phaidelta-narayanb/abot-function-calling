@@ -1,5 +1,4 @@
 import requests
-from urllib.parse import urljoin
 from dotenv import load_dotenv
 import os
 from typing import Optional, List, Dict, Any

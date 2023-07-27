@@ -5,7 +5,7 @@ import base64
 import pandas as pd
 import api_request
 from api_request import ChatMessage, ChatButton, genesis_endpoint_path
-from typing import Optional, List, Tuple, Union, Dict
+from typing import Optional, List, Union, Dict
 from operator import itemgetter
 import plotly.graph_objects as pgo
 from enum import Enum
@@ -15,7 +15,7 @@ from langchain.schema import Document
 
 """
 ######################################################################################
-                                READ THIS FRIST
+                                READ THIS FIRST
 ######################################################################################
 
 Function MUST be of one of the following forms:
@@ -188,24 +188,6 @@ genesis = [
         },
     },
     {
-        "name": "get_sensor_status_filtered_by_health_status",
-        "description": "Use to get list of sensors that have the given health state (Normal, Out, etc.) at the given unit, or at warehouse level. If warehouse level is asked, unit_query can be empty. If health state is not asked, leave health_state empty",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "unit_query": {"type": "string"},
-                "health_state": {
-                    "type": "string",
-                    "enum": GenesisItemState.list()
-                },
-                "is_warehouse_level": {
-                    "type": "boolean"
-                }
-            },
-            "required": ["unit_query", "is_warehouse_level"],
-        },
-    },
-    {
         "name": "get_unit_status",
         "description": "Use to get status of a unit such as 'b2 ff status', 'cipla value'. It returns everything relating to the given unit. Show the unit_health_state and unit_sensors_out_count when nothing specific is requested.",
         "parameters": {
@@ -274,6 +256,26 @@ genesis = [
             "required": ["warehouse_query"],
         },
     },
+    {
+        "name": "get_sensor_status_filtered_by_health_status",
+        "description": "Use to get sensors list by query (unit or warehouse level either) and filtered by status (normal, inactive, out, etc.)",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sensor_query": {"type": "string"},
+                "unit_query": {
+                    "type": "string",
+                    "description": "Which unit was requested, if any",
+                },
+                "health_state": {"type": "string"},
+                "is_warehouse_level": {
+                    "type": "boolean",
+                    "description": "Whether requested for a sensor at warehouse level",
+                },
+            },
+            "required": ["sensor_query"],
+        },
+    },
 ]
 
 
@@ -281,6 +283,7 @@ class NotFoundError(Exception):
     def __init__(self, *args, details=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.details = details
+
 
 def _get_nested_or_none(self, obj, *keys):
     output = obj
@@ -291,6 +294,7 @@ def _get_nested_or_none(self, obj, *keys):
     except KeyError:
         return
 
+
 _state_to_marker_color: Dict[str, str] = {
     "normal": "green",
     "out_of_range": "red",
@@ -298,10 +302,7 @@ _state_to_marker_color: Dict[str, str] = {
 }
 
 
-
-
 class Function:
-
     @staticmethod
     def _find_documents(
         doc_query: str, search_k: int = 1, max_distance=0.90, **filters
@@ -310,7 +311,7 @@ class Function:
         Parameters:
         :doc_query - Query to use to search
         :search_k - How many results to return. Default is a list of 1 item max.
-        :max_distance - How close the distance needs to be to accept. If the distance is larger, then it is rejected.
+        :max_distance - How close the dis needs to be to accept. If the distance is larger, then it is rejected.
         """
         docs = []
         distances = []
@@ -339,7 +340,9 @@ class Function:
         data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
         if data is None or data.get("dataset") is None:
-            LOGGER.warning(f"No Data recived for sensor between {time_from} to {time_to}")
+            LOGGER.warning(
+                f"No Data received for sensor between {time_from} to {time_to}"
+            )
             return ChatMessage(text="No data is available for the selected time range")
 
         chart = self._convert_genesis_sensor_data_to_plotly(data)
@@ -392,7 +395,9 @@ class Function:
             "end_time": time_to,
             "interval": agg_interval,
         }
-        LOGGER.info(f"Fetching report for {sensor_id_dict['sensor_id']} from: {time_from} to {time_to} with interval of {agg_interval}")
+        LOGGER.info(
+            f"Fetching report for {sensor_id_dict['sensor_id']} from: {time_from} to {time_to} with interval of {agg_interval}"
+        )
 
         _report_download_endpoint = genesis_endpoint_path(
             "/report/metric/{sensor_id}/{file_format}",
@@ -417,7 +422,9 @@ class Function:
         sensor_data = self._get_sensor_data(
             sensor_query, time_from, time_to, agg_interval
         )
-        LOGGER.info(f"fetching {methods} value in data between {time_from} to {time_to} with {agg_interval} interval")
+        LOGGER.info(
+            f"fetching {methods} value in data between {time_from} to {time_to} with {agg_interval} interval"
+        )
 
         if sensor_data is None or sensor_data.get("dataset") is None:
             LOGGER.warning("No data is available for the selected time range")
@@ -531,7 +538,9 @@ class Function:
     def get_warehouse_summary(self, warehouse_query: str):
         """Information about the warehouse (attendance, power, etc.)"""
         warehouse_id_dict = self.get_warehouse_id(warehouse_query)
-        LOGGER.info(f"Fetching warehouse level summary for warehouse id : {warehouse_id_dict['warehouse_id']}")
+        LOGGER.info(
+            f"Fetching warehouse level summary for warehouse id : {warehouse_id_dict['warehouse_id']}"
+        )
         response = api_request.get_genesis_response(
             api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary"
         )
@@ -540,12 +549,14 @@ class Function:
     def get_sensor_list(self, sensor_query: str, unit_filter: Optional[str] = None):
         responses = []
         LOGGER.info("Fetching list of all sensors")
-        filter_unit_id = None
+        # filter_unit_id = None
 
-        if unit_filter is not None and len(unit_filter) > 0:
-            filter_unit_id = self.get_unit_id(unit_filter)
+        # if unit_filter is not None and len(unit_filter) > 0:
+        #     filter_unit_id = self.get_unit_id(unit_filter)
 
-        for sensor in self.get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=20):
+        for sensor in self.get_sensor_info(
+            sensor_query=sensor_query, single_result=False, max_results=20
+        ):
             (
                 sensor_id,
                 sensor_name,
@@ -633,7 +644,9 @@ class Function:
         MTR_UTL = None
 
         df = pd.DataFrame(data)
-        df["x"] = pd.to_datetime(df["x"], format="mixed").dt.tz_convert(tz="Asia/Kolkata")
+        df["x"] = pd.to_datetime(df["x"], format="mixed").dt.tz_convert(
+            tz="Asia/Kolkata"
+        )
         df["lcl"] = control_limits.get("LCL")
         df["ucl"] = control_limits.get("UCL")
 
@@ -662,7 +675,9 @@ class Function:
                 marker=dict(
                     symbol="circle",
                     size=8,
-                    color=df["state"].map(lambda s: s.lower()).map(_state_to_marker_color),
+                    color=df["state"]
+                    .map(lambda s: s.lower())
+                    .map(_state_to_marker_color),
                     opacity=0.9,
                 ),
                 hovertemplate=f"%{{y}} {measure_unit[0]} (%{{customdata[0]}})<br>Low: %{{customdata[1]:.2f}}  High: %{{customdata[2]:.2f}}<br><extra></extra>",
@@ -676,7 +691,7 @@ class Function:
             hovermode="x unified",
         )
 
-        ## Threshold lines
+        """ Threshold lines """
 
         # UCL
         fig.add_trace(
@@ -737,8 +752,7 @@ class Function:
         return self.encode_image_uri(img, format="image/svg+xml")
 
     def get_sensor_info(
-        self,
-        sensor_query: str, single_result: bool = True, max_results: int = 999
+        self, sensor_query: str, single_result: bool = True, max_results: int = 999
     ) -> Union[dict, List[dict]]:
         """Returns sensor details"""
         match_docs, distances = self._find_documents(
@@ -803,3 +817,22 @@ class Function:
             return json.loads(doc.page_content)
 
         return doc.page_content
+
+    def get_sensor_status_filtered_by_health_status(
+        self,
+        sensor_query: str,
+        unit_query: Optional[str] = None,
+        health_state: Optional[GenesisItemState] = None,
+        is_warehouse_level: bool = False,
+    ) -> ChatMessage:
+        if unit_query is not None and len(unit_query) == 0:
+            unit_query = None
+
+        try:
+            health_state = GenesisItemState(health_state)
+        except ValueError:
+            health_state = None
+        if is_warehouse_level is not None:
+            pass
+
+        return ChatMessage(text="lol")

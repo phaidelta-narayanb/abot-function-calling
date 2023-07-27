@@ -1,4 +1,3 @@
-from langcorn import create_service
 from fastapi import FastAPI, Depends
 from uvicorn.importer import import_from_string
 
@@ -9,7 +8,12 @@ from fastapi import HTTPException, Request
 from langchain.schema import messages_from_dict, messages_to_dict
 from langchain.chains.base import Chain
 
-from langcorn.server.api import set_openai_key, derive_class, authenticate_or_401, Memory
+from langcorn.server.api import (
+    set_openai_key,
+    derive_class,
+    authenticate_or_401,
+    Memory,
+)
 
 import logging
 
@@ -49,7 +53,7 @@ def _make_handler(request_cls, chain: Chain):
                 else messages_to_dict(chain.memory.chat_memory.messages)
             )
         except Exception as e:
-            LOGGER.exception("Exception occured handling the request:")
+            LOGGER.exception("Exception occurred handling the request:")
             raise HTTPException(status_code=500, detail=dict(error=str(e)))
         finally:
             set_openai_key(api_key)
