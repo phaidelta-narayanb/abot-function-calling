@@ -30,12 +30,14 @@ from langchain.schema.messages import (
 from langchain.callbacks.manager import CallbackManagerForChainRun
 
 
-from functions import Function , genesis
+from functions import Function, genesis
 from var_storage import Storage
 from api_request import ChatMessage
 
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 
 # from functions import genesis, get_chart_data, save_report_pdf, get_summary_of_data
 
@@ -117,7 +119,10 @@ class FunctionCallChain(ConversationChain):
             # Did the function return CONTINUE even after finishing the loop?
             else:
                 if parsed_result == CONTINUE:
-                    raise TimeoutError("Stuck in loop for too many iterations (couldn't get result within %d iterations)" % MAX_QUERY_ITERS)
+                    raise TimeoutError(
+                        "Stuck in loop for too many iterations (couldn't get result within %d iterations)"
+                        % MAX_QUERY_ITERS
+                    )
         except Exception as e:
             LOGGER.exception("Uncaught exception when running user prompt:", exc_info=e)
             result = ChatMessage(
@@ -141,7 +146,7 @@ class FunctionCallChain(ConversationChain):
 
         :meta private:
         """
-        keys = [self.output_key] + list(ChatMessage.__fields__.keys() - set(['text']))
+        keys = [self.output_key] + list(ChatMessage.__fields__.keys() - set(["text"]))
         return keys
 
     def execute_user_prompt(
@@ -185,7 +190,11 @@ class FunctionCallChain(ConversationChain):
                 try:
                     function_args = json.loads(fn_call["arguments"])
                 except json.decoder.JSONDecodeError:
-                    LOGGER.warning("GPT provided arguments to function %s, which are not in proper JSON format: %s", function_name, str(fn_call["arguments"]))
+                    LOGGER.warning(
+                        "GPT provided arguments to function %s, which are not in proper JSON format: %s",
+                        function_name,
+                        str(fn_call["arguments"]),
+                    )
                     intermediate_messages.append(
                         FunctionMessage(
                             name=function_name,
@@ -197,7 +206,10 @@ class FunctionCallChain(ConversationChain):
                 try:
                     fuction_to_call = self.functions_map[function_name]
                 except KeyError:
-                    LOGGER.warning("GPT tried to call function %s, which does not exist", function_name)
+                    LOGGER.warning(
+                        "GPT tried to call function %s, which does not exist",
+                        function_name,
+                    )
                     intermediate_messages.append(
                         FunctionMessage(
                             name=function_name,
@@ -210,9 +222,16 @@ class FunctionCallChain(ConversationChain):
                     with self._storage:
                         function_response = fuction_to_call(**function_args)
                 except TypeError as e:
-                    LOGGER.warning("GPT called function %s with incorrect arguments: %s", function_name, str(function_args), exc_info=e)
+                    LOGGER.warning(
+                        "GPT called function %s with incorrect arguments: %s",
+                        function_name,
+                        str(function_args),
+                        exc_info=e,
+                    )
                     intermediate_messages.append(
-                        FunctionMessage(name=function_name, content=json.dumps({"error": str(e)}))
+                        FunctionMessage(
+                            name=function_name, content=json.dumps({"error": str(e)})
+                        )
                     )
                     return CONTINUE
                 except Exception as e:
@@ -295,7 +314,10 @@ Use "RH" as parameter when "humidity" is needed.
 
 
 _conv_memory = ConversationBufferWindowMemory(
-    memory_key="chat_history", return_messages=True, k=CHAT_HISTORY_WINDOW_SIZE, output_key="output"
+    memory_key="chat_history",
+    return_messages=True,
+    k=CHAT_HISTORY_WINDOW_SIZE,
+    output_key="output",
 )
 
 # Declare chain
@@ -306,6 +328,6 @@ chain = FunctionCallChain(
     ),
     memory=_conv_memory,
     prompt=PROMPT_FORMAT,
-    llm_kwargs=dict(functions= genesis, function_call="auto"),
+    llm_kwargs=dict(functions=genesis, function_call="auto"),
     functions_map=available_functions,
 )
