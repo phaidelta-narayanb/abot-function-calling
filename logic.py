@@ -31,12 +31,6 @@ from var_storage import Storage
 from api_request import ChatMessage
 
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-
-# from functions import genesis, get_chart_data, save_report_pdf, get_summary_of_data
-
 LOGGER = logging.getLogger(__name__)
 
 load_dotenv()
@@ -58,6 +52,7 @@ MAX_CHARACTERS_IN_BAD_TEXT = 500
 functions = Function()
 
 available_functions = {
+    "capabilities": functions.capabilities,
     "get_sensor_report_chart": functions.get_sensor_report_chart,
     "download_report_as_format": functions.download_report_as_format,
     "get_summary_of_data": functions.get_summary_of_data,

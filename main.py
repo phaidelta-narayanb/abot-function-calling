@@ -1,13 +1,11 @@
 import logic
 
-import logging
-
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
+from logger import setup_logger
 
 
 if __name__ == "__main__":
+    setup_logger()
+
     while True:
         text_input = input("User: ").strip()
         if text_input.lower() == "exit":
@@ -16,7 +14,6 @@ if __name__ == "__main__":
             continue
 
         output = logic.chain(text_input)
-        # msg = ChatMessage.parse_obj(json.loads(output['output']))
 
         print("ABOT:", output.pop("output"))
         print("Other:", output)

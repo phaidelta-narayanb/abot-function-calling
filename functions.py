@@ -1,6 +1,7 @@
 import json
 import yaml
 
+import logging
 import base64
 import pandas as pd
 import api_request
@@ -10,8 +11,11 @@ from operator import itemgetter
 import plotly.graph_objects as pgo
 from enum import Enum
 
-from logger import LOGGER
 from langchain.schema import Document
+
+
+LOGGER = logging.getLogger(__name__)
+
 
 """
 ######################################################################################
@@ -97,6 +101,11 @@ Example:
 }
 
 genesis = [
+    {
+        "name": "capabilities",
+        "description": "Use to get capabilities like what you can do, functionalities, etc. Gives a list of tasks you can perform for the user.",
+        "parameters": {"type": "object", "properties": {}},
+    },
     {
         "name": "get_sensor_report_chart",
         "description": "Use to display chart/report plot of sensor data for the given sensor query, time frame and aggregation interval.",
@@ -303,6 +312,24 @@ _state_to_marker_color: Dict[str, str] = {
 
 
 class Function:
+    def capabilities(self, *args, **kwargs):
+        return [
+            "List of warehouses",
+            "Warehouse summary",
+            "Units summary in a warehouse",
+            "Warehouse unit list",
+            "Warehouse sensor status",
+            "Unit-level sensor status",
+            "Sensor data value aggregation [Min, Max, etc.] in given time range",
+            "Sensor data chart/report",
+            "Report download [PDF/XLSX]",
+            "List sensors in warehouse",
+            "List of units that are normal/out",
+            "List of sensors that are normal/out",
+            "Count of units in a warehouse that are normal/out",
+            "Count of sensors in a warehouse/unit/overall that are normal/out",
+        ]
+
     @staticmethod
     def _find_documents(
         doc_query: str, search_k: int = 1, max_distance=0.90, **filters

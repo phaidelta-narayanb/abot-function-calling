@@ -17,6 +17,10 @@ from langcorn.server.api import (
 
 import logging
 
+from logger import setup_logger
+
+setup_logger()
+
 
 LOGGER = logging.getLogger(__name__)
 

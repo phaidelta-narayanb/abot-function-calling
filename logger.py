@@ -1,18 +1,42 @@
+import os
 import logging
 from datetime import date
 
-LOGGER = logging.getLogger(__name__)
-LOGGER.setLevel(logging.DEBUG)
 
-formatter = logging.Formatter("%(asctime)s : %(levelname)s :- %(message)s")
+def setup_logger(logger: logging.Logger = None, log_dir: str = "./logs/"):
+    _logger = logger or logging.getLogger()  # Root logger
+    _logger.setLevel(logging.DEBUG)
 
-debug_file = logging.FileHandler(f"./logs/{date.today()}-DEBUG.log")
-debug_file.setLevel(logging.DEBUG)
-debug_file.setFormatter(formatter)
+    formatter = logging.Formatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    )
 
-error_hander = logging.FileHandler(f"./logs/{date.today()}-error.log", "a", "utf-8")
-error_hander.setLevel(logging.ERROR)
-error_hander.setFormatter(formatter)
+    # stderr
+    stderr_logger = logging.StreamHandler()
+    stderr_logger.setLevel(logging.INFO)
+    stderr_logger.setFormatter(formatter)
+    _logger.addHandler(stderr_logger)
 
-LOGGER.addHandler(debug_file)
-LOGGER.addHandler(error_hander)
+    # Make sure log dir exists. If not, auto-create
+    os.makedirs(log_dir, exist_ok=True)
+
+    log_file_name = os.path.join(log_dir, "{log_date}-{log_level}.log")
+    curr_time = date.today().strftime("%Y_%m_%d")
+
+    debug_file = logging.FileHandler(
+        log_file_name.format(
+            log_date=curr_time, log_level=logging.getLevelName(logging.DEBUG)
+        )
+    )
+    debug_file.setLevel(logging.DEBUG)
+    debug_file.setFormatter(formatter)
+    _logger.addHandler(debug_file)
+
+    error_hander = logging.FileHandler(
+        log_file_name.format(
+            log_date=curr_time, log_level=logging.getLevelName(logging.ERROR)
+        )
+    )
+    error_hander.setLevel(logging.ERROR)
+    error_hander.setFormatter(formatter)
+    _logger.addHandler(error_hander)
