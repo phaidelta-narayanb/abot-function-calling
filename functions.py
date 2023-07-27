@@ -54,6 +54,16 @@ class AggregationInterval(str, Enum):
         return list(map(lambda c: c.value, cls))
 
 
+class GenesisItemState(str, Enum):
+    NORMAL = "NORMAL"
+    OUT_OF_RANGE = "OUT_OF_RANGE"
+    INACTIVE = "INACTIVE"
+
+    @classmethod
+    def list(cls):
+        return list(map(lambda c: c.value, cls))
+
+
 AGGREGATION_INTERVAL_DESCRIPTION = "Aggregation interval used to aggregate data points for the given interval, not the same as time range (eg. today). Only set if specified, else the default is 15M"
 
 SENSOR_TYPE_PARAM = {
@@ -179,6 +189,24 @@ genesis = [
             "type": "object",
             "properties": {"sensor_query": {"type": "string"}},
             "required": ["sensor_query"],
+        },
+    },
+    {
+        "name": "get_sensor_status_filtered_by_health_status",
+        "description": "Use to get list of sensors that have the given health state (Normal, Out, etc.) at the given unit, or at warehouse level. If warehouse level is asked, unit_query can be empty. If health state is not asked, leave health_state empty",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "unit_query": {"type": "string"},
+                "health_state": {
+                    "type": "string",
+                    "enum": GenesisItemState.list()
+                },
+                "is_warehouse_level": {
+                    "type": "boolean"
+                }
+            },
+            "required": ["unit_query", "is_warehouse_level"],
         },
     },
     {
@@ -693,12 +721,15 @@ class Function():
         return response
 
 
-    def get_sensor_list(self, sensor_query: str):
+    def get_sensor_list(self, sensor_query: str, unit_filter: Optional[str] = None):
         responses = []
         LOGGER.info("Fetching list of all sensors")
-        for sensor in get_sensor_info(
-            sensor_query=sensor_query, single_result=False, max_results=20
-        ):
+        filter_unit_id = None
+
+        if unit_filter is not None and len(unit_filter) > 0:
+            filter_unit_id = self.get_unit_id(unit_filter)
+
+        for sensor in get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=20):
             (
                 sensor_id,
                 sensor_name,
@@ -715,6 +746,9 @@ class Function():
                 sensor
             )
 
+            # if filter_unit_id is not None:
+            #     if sensor['sensor_unit_at']
+
             responses.append(
                 {
                     "sensor_id": sensor_id,
@@ -726,6 +760,7 @@ class Function():
             )
             LOGGER.info("Got sensor %d info", sensor_id)
         return responses
+
 
     def get_sensor_id(self, sensor_query: str, return_name: bool = False):
         """Returns only the sensor id"""
