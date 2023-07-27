@@ -281,17 +281,12 @@ genesis = [
 ]
 
 
-def _decode_document(doc: Document) -> Union[str, dict]:
-    c_type = doc.metadata.get("content_type")
-    if c_type == "yaml":
-        return yaml.safe_load(doc.page_content)
-    elif c_type == "json":
-        return json.loads(doc.page_content)
+class NotFoundError(Exception):
+    def __init__(self, *args, details=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.details = details
 
-    return doc.page_content
-
-
-def _get_nested_or_none(obj, *keys):
+def _get_nested_or_none(self, obj, *keys):
     output = obj
     try:
         for key in keys:
@@ -300,45 +295,6 @@ def _get_nested_or_none(obj, *keys):
     except KeyError:
         return
 
-
-class NotFoundError(Exception):
-    def __init__(self, *args, details=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.details = details
-
-
-def _find_documents(
-    doc_query: str, search_k: int = 1, max_distance=0.90, **filters
-) -> List[Document]:
-    """
-    Parameters:
-      :doc_query - Query to use to search
-      :search_k - How many results to return. Default is a list of 1 item max.
-      :max_distance - How close the distance needs to be to accept. If the distance is larger, then it is rejected.
-    """
-    docs = []
-    distances = []
-
-    # Lazy import
-    from vectorstore.genesis_pg import genesisdb
-
-    LOGGER.info('Document query: "%s"' % doc_query)
-    docs_and_scores = genesisdb.similarity_search_with_score(
-        doc_query, k=search_k, filter=filters
-    )
-    LOGGER.info(f"Got docs: {docs_and_scores}\n====")
-    for doc, score in filter(lambda x: x[1] <= max_distance, docs_and_scores):
-        docs.append(doc)
-        distances.append(score)
-    LOGGER.debug(f"Docs filtered: {docs}\n====")
-    return docs, distances
-
-
-def encode_image_uri(data: bytes, format="image/png") -> str:
-    img_base64 = base64.b64encode(data).decode()
-    return "data:%s;base64,%s" % (format, img_base64)
-
-
 _state_to_marker_color: Dict[str, str] = {
     "normal": "green",
     "out_of_range": "red",
@@ -346,173 +302,36 @@ _state_to_marker_color: Dict[str, str] = {
 }
 
 
-def _convert_genesis_sensor_data_to_plotly(sensor_data: dict) -> pgo.Figure:
-    data, metric_name, measure_unit, control_limits, threshold = itemgetter(
-        "dataset", "metric_name", "measure_unit", "control_limits", "threshold"
-    )(sensor_data)
 
-    MTR_LTL = None
-    MTR_UTL = None
 
-    df = pd.DataFrame(data)
-    df["x"] = pd.to_datetime(df["x"], format='mixed').dt.tz_convert(tz="Asia/Kolkata")
-    df["lcl"] = control_limits.get("LCL")
-    df["ucl"] = control_limits.get("UCL")
+class Function:
 
-    if threshold is not None:
-        if threshold["lower"] is not None:
-            MTR_LTL = float(threshold["lower"])
-            df["lth"] = MTR_LTL
-        if threshold["upper"] is not None:
-            MTR_UTL = float(threshold["upper"])
-            df["uth"] = MTR_UTL
+    @staticmethod
+    def _find_documents(
+        doc_query: str, search_k: int = 1, max_distance=0.90, **filters
+    ) -> List[Document]:
+        """
+        Parameters:
+        :doc_query - Query to use to search
+        :search_k - How many results to return. Default is a list of 1 item max.
+        :max_distance - How close the distance needs to be to accept. If the distance is larger, then it is rejected.
+        """
+        docs = []
+        distances = []
 
-    _custom_data = pd.concat(
-        [df["state"].str.title(), df["minmax"].apply(pd.Series)], axis=1
-    )
+        # Lazy import
+        from vectorstore.genesis_pg import genesisdb
 
-    fig = pgo.Figure()
-    fig.add_trace(
-        pgo.Scatter(
-            x=df["x"],
-            y=df["y"],
-            customdata=_custom_data,
-            mode="lines+markers",
-            line_shape="spline",
-            line={"color": "black"},
-            name=metric_name,
-            marker=dict(
-                symbol="circle",
-                size=8,
-                color=df["state"].map(lambda s: s.lower()).map(_state_to_marker_color),
-                opacity=0.9,
-            ),
-            hovertemplate=f"%{{y}} {measure_unit[0]} (%{{customdata[0]}})<br>Low: %{{customdata[1]:.2f}}  High: %{{customdata[2]:.2f}}<br><extra></extra>",
+        LOGGER.info('Document query: "%s"' % doc_query)
+        docs_and_scores = genesisdb.similarity_search_with_score(
+            doc_query, k=search_k, filter=filters
         )
-    )
-
-    fig.update_layout(
-        xaxis_title="Time",
-        yaxis_title="%s (%s)" % tuple(measure_unit[::-1]),
-        title="%s for %s" % (measure_unit[-1], metric_name),
-        hovermode="x unified",
-    )
-
-    ## Threshold lines
-
-    # UCL
-    fig.add_trace(
-        pgo.Scatter(
-            x=df["x"],
-            y=df["ucl"],
-            name="UCL",
-            line_width=1,
-            line_color="blue",
-            line_dash="dashdot",
-            mode="lines",
-        )
-    )
-
-    # LCL
-    fig.add_trace(
-        pgo.Scatter(
-            x=df["x"],
-            y=df["lcl"],
-            name="LCL",
-            line_width=1,
-            line_color="blue",
-            line_dash="dashdot",
-            mode="lines",
-        )
-    )
-
-    if MTR_UTL is not None:
-        # UTL
-        fig.add_trace(
-            pgo.Scatter(
-                x=df["x"],
-                y=df["uth"],
-                name="Upper Limit",
-                line_width=1,
-                line_color="red",
-                mode="lines",
-            )
-        )
-
-    if MTR_LTL is not None:
-        # LTL
-        fig.add_trace(
-            pgo.Scatter(
-                x=df["x"],
-                y=df["lth"],
-                name="Lower Limit",
-                line_width=1,
-                line_color="red",
-                mode="lines",
-            )
-        )
-
-    return fig
-
-
-def _generate_plotly_preview_image(fig: pgo.Figure) -> str:
-    img = fig.to_image(format="svg", width=640, height=360)
-    return encode_image_uri(img, format="image/svg+xml")
-
-
-def get_sensor_info(
-    sensor_query: str, single_result: bool = True, max_results: int = 999
-) -> Union[dict, List[dict]]:
-    """Returns sensor details"""
-    match_docs, distances = _find_documents(
-        sensor_query,
-        search_k=1
-        if single_result
-        else max_results,  # TODO: Does setting to None work?
-        max_distance=0.85,
-        type="genesis/sensor",  # Find only sensors
-    )
-    if len(match_docs) == 0:
-        raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
-    if single_result:
-        return _decode_document(match_docs[0])
-    else:
-        return [_decode_document(doc) for doc in match_docs]
-
-def get_warehouse_id(warehouse_query: str):
-    """Returns only the warehouse(location) id"""
-    match_docs, distances = _find_documents(
-        warehouse_query, type="genesis/warehouse"  # Find only warehouses
-    )
-    if len(match_docs) == 0:
-        raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
-    doc_content = _decode_document(match_docs[0])
-    return {"warehouse_id": doc_content["location_id"]}
-
-# Unused (for now)
-def get_unit_list(location: str = None, format: str = "markdown_list"):
-    response = api_request.get_api_response(
-        url=GENESIS_QUERY_PREFIX + "/unit/list", params=None
-    )
-    print(response)
-    if isinstance(response, list):
-        if format == "markdown_list":
-            return "\n".join(
-                "- {unit_name}".format(
-                    # unit_id=unit['unit_id'],
-                    unit_name=unit["unit_urn"],
-                    # unit_alias=unit['unit_alias']
-                )
-                for unit in response
-            )
-        raise Exception("Unknown format %s" % format)
-    else:
-        raise NotFoundError("No Unit found")
-
-
-
-
-class Function():
+        LOGGER.info(f"Got docs: {docs_and_scores}\n====")
+        for doc, score in filter(lambda x: x[1] <= max_distance, docs_and_scores):
+            docs.append(doc)
+            distances.append(score)
+        LOGGER.debug(f"Docs filtered: {docs}\n====")
+        return docs, distances
 
     def get_sensor_report_chart(
         self,
@@ -523,10 +342,10 @@ class Function():
     ) -> ChatMessage:
         data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
-        if data is None or data.get('dataset') is None:
+        if data is None or data.get("dataset") is None:
             return ChatMessage(text="No data is available for the selected time range")
 
-        chart = _convert_genesis_sensor_data_to_plotly(data)
+        chart = self._convert_genesis_sensor_data_to_plotly(data)
 
         message = dict()
         message["custom"] = {}
@@ -540,7 +359,7 @@ class Function():
         )
 
         try:
-            message["image"] = _generate_plotly_preview_image(chart)
+            message["image"] = self._generate_plotly_preview_image(chart)
         except Exception as e:
             message[
                 "image"
@@ -561,7 +380,6 @@ class Function():
         )
 
         return ChatMessage.parse_obj(message)
-
 
     def download_report_as_format(
         self,
@@ -588,9 +406,7 @@ class Function():
             text="Report is ready to download", attachment=_report_download_endpoint
         )
 
-
     # TODO: Pass final value only, use python with aggregation api
-
 
     def get_summary_of_data(
         self,
@@ -600,9 +416,11 @@ class Function():
         time_to: str = None,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
     ):
-        sensor_data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
+        sensor_data = self._get_sensor_data(
+            sensor_query, time_from, time_to, agg_interval
+        )
 
-        if sensor_data is None or sensor_data.get('dataset') is None:
+        if sensor_data is None or sensor_data.get("dataset") is None:
             return ChatMessage(text="No data is available for the selected time range")
 
         # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
@@ -626,10 +444,9 @@ class Function():
             result[method] = function[method]
         return result
 
-
-    def get_sensor_status(self,sensor_query: str):
+    def get_sensor_status(self, sensor_query: str):
         responses = []
-        sensor_list = get_sensor_info(
+        sensor_list = self.get_sensor_info(
             sensor_query=sensor_query,
             single_result=False,
             max_results=MAX_SENSORS_IN_STATUS,
@@ -664,19 +481,19 @@ class Function():
 
         return responses
 
-
     def get_unit_status(self, unit_query: str):
-        match_docs, distances = _find_documents(
-            unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
+        match_docs, distances = self._find_documents(
+            unit_query,
+            max_distance=0.7,
+            type="genesis/warehouse/unit",  # Find only units
         )
         if len(match_docs) == 0:
             raise NotFoundError(f"Unit for query '{unit_query}' not found")
-        doc_content = _decode_document(match_docs[0])
+        doc_content = self._decode_document(match_docs[0])
         return doc_content  # NOTE: This data ISN'T from LIVE DB!
 
-
     def get_units_summary(self, warehouse_query: str):
-        warehouse_id_dict = get_warehouse_id(warehouse_query)
+        warehouse_id_dict = self.get_warehouse_id(warehouse_query)
         response = api_request.get_genesis_response(
             api=f"/metrics/warehouse/{warehouse_id_dict['warehouse_id']}"
         )
@@ -690,14 +507,12 @@ class Function():
         if len(warlvl_df) == 0:
             return "No units are present in this warehouse"
 
-        response_text_summary += (
-            "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
-        )
+        response_text_summary += "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
 
         for lbl, unit_row in warlvl_df.iterrows():
             # name = unit_row["Unit Name"]  # or ''
-            if unit_row['Unit Alias'] is not None:
-                name = unit_row['Unit Alias']
+            if unit_row["Unit Alias"] is not None:
+                name = unit_row["Unit Alias"]
             else:
                 name = unit_row["Unit Name"]
 
@@ -711,15 +526,13 @@ class Function():
 
         return response_text_summary
 
-
     def get_warehouse_summary(self, warehouse_query: str):
         """Information about the warehouse (attendance, power, etc.)"""
-        warehouse_id_dict = get_warehouse_id(warehouse_query)
+        warehouse_id_dict = self.get_warehouse_id(warehouse_query)
         response = api_request.get_genesis_response(
             api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary"
         )
         return response
-
 
     def get_sensor_list(self, sensor_query: str, unit_filter: Optional[str] = None):
         responses = []
@@ -729,7 +542,7 @@ class Function():
         if unit_filter is not None and len(unit_filter) > 0:
             filter_unit_id = self.get_unit_id(unit_filter)
 
-        for sensor in get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=20):
+        for sensor in self.get_sensor_info(sensor_query=sensor_query, single_result=False, max_results=20):
             (
                 sensor_id,
                 sensor_name,
@@ -761,32 +574,33 @@ class Function():
             LOGGER.info("Got sensor %d info", sensor_id)
         return responses
 
-
     def get_sensor_id(self, sensor_query: str, return_name: bool = False):
         """Returns only the sensor id"""
-        match_docs, distances = _find_documents(
+        match_docs, distances = self._find_documents(
             sensor_query, type="genesis/sensor"  # Find only sensors
         )
         if len(match_docs) == 0:
             raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
-        doc_content = _decode_document(match_docs[0])
+        doc_content = self._decode_document(match_docs[0])
         response = {"sensor_id": doc_content["sensor_id"]}
         if return_name:
             response["sensor_name"] = doc_content["sensor_given_name"]
         return response
 
-
     def get_unit_id(self, unit_query: str):
         """Returns only the unit id"""
-        match_docs, distances = _find_documents(
-            unit_query, max_distance=0.7, type="genesis/warehouse/unit"  # Find only units
+        match_docs, distances = self._find_documents(
+            unit_query,
+            max_distance=0.7,
+            type="genesis/warehouse/unit",  # Find only units
         )
         if len(match_docs) == 0:
             raise NotFoundError(f"Unit for query '{unit_query}' not found")
-        doc_content = _decode_document(match_docs[0])
+        doc_content = self._decode_document(match_docs[0])
         return {"unit_id": doc_content["unit_id"]}
 
-    def _get_sensor_data(self,
+    def _get_sensor_data(
+        self,
         sensor_query: str,
         time_from: str,
         time_to: str,
@@ -802,3 +616,178 @@ class Function():
         return api_request.get_genesis_response(
             api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
         )
+
+    def _convert_genesis_sensor_data_to_plotly(self, sensor_data: dict) -> pgo.Figure:
+        data, metric_name, measure_unit, control_limits, threshold = itemgetter(
+            "dataset", "metric_name", "measure_unit", "control_limits", "threshold"
+        )(sensor_data)
+
+        MTR_LTL = None
+        MTR_UTL = None
+
+        df = pd.DataFrame(data)
+        df["x"] = pd.to_datetime(df["x"], format="mixed").dt.tz_convert(tz="Asia/Kolkata")
+        df["lcl"] = control_limits.get("LCL")
+        df["ucl"] = control_limits.get("UCL")
+
+        if threshold is not None:
+            if threshold["lower"] is not None:
+                MTR_LTL = float(threshold["lower"])
+                df["lth"] = MTR_LTL
+            if threshold["upper"] is not None:
+                MTR_UTL = float(threshold["upper"])
+                df["uth"] = MTR_UTL
+
+        _custom_data = pd.concat(
+            [df["state"].str.title(), df["minmax"].apply(pd.Series)], axis=1
+        )
+
+        fig = pgo.Figure()
+        fig.add_trace(
+            pgo.Scatter(
+                x=df["x"],
+                y=df["y"],
+                customdata=_custom_data,
+                mode="lines+markers",
+                line_shape="spline",
+                line={"color": "black"},
+                name=metric_name,
+                marker=dict(
+                    symbol="circle",
+                    size=8,
+                    color=df["state"].map(lambda s: s.lower()).map(_state_to_marker_color),
+                    opacity=0.9,
+                ),
+                hovertemplate=f"%{{y}} {measure_unit[0]} (%{{customdata[0]}})<br>Low: %{{customdata[1]:.2f}}  High: %{{customdata[2]:.2f}}<br><extra></extra>",
+            )
+        )
+
+        fig.update_layout(
+            xaxis_title="Time",
+            yaxis_title="%s (%s)" % tuple(measure_unit[::-1]),
+            title="%s for %s" % (measure_unit[-1], metric_name),
+            hovermode="x unified",
+        )
+
+        ## Threshold lines
+
+        # UCL
+        fig.add_trace(
+            pgo.Scatter(
+                x=df["x"],
+                y=df["ucl"],
+                name="UCL",
+                line_width=1,
+                line_color="blue",
+                line_dash="dashdot",
+                mode="lines",
+            )
+        )
+
+        # LCL
+        fig.add_trace(
+            pgo.Scatter(
+                x=df["x"],
+                y=df["lcl"],
+                name="LCL",
+                line_width=1,
+                line_color="blue",
+                line_dash="dashdot",
+                mode="lines",
+            )
+        )
+
+        if MTR_UTL is not None:
+            # UTL
+            fig.add_trace(
+                pgo.Scatter(
+                    x=df["x"],
+                    y=df["uth"],
+                    name="Upper Limit",
+                    line_width=1,
+                    line_color="red",
+                    mode="lines",
+                )
+            )
+
+        if MTR_LTL is not None:
+            # LTL
+            fig.add_trace(
+                pgo.Scatter(
+                    x=df["x"],
+                    y=df["lth"],
+                    name="Lower Limit",
+                    line_width=1,
+                    line_color="red",
+                    mode="lines",
+                )
+            )
+
+        return fig
+
+    def _generate_plotly_preview_image(self, fig: pgo.Figure) -> str:
+        img = fig.to_image(format="svg", width=640, height=360)
+        return self.encode_image_uri(img, format="image/svg+xml")
+
+    def get_sensor_info(
+        self,
+        sensor_query: str, single_result: bool = True, max_results: int = 999
+    ) -> Union[dict, List[dict]]:
+        """Returns sensor details"""
+        match_docs, distances = self._find_documents(
+            sensor_query,
+            search_k=1
+            if single_result
+            else max_results,  # TODO: Does setting to None work?
+            max_distance=0.85,
+            type="genesis/sensor",  # Find only sensors
+        )
+        if len(match_docs) == 0:
+            raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
+        if single_result:
+            return self._decode_document(match_docs[0])
+        else:
+            return [self._decode_document(doc) for doc in match_docs]
+
+    def get_warehouse_id(self, warehouse_query: str):
+        """Returns only the warehouse(location) id"""
+        match_docs, distances = self._find_documents(
+            warehouse_query, type="genesis/warehouse"  # Find only warehouses
+        )
+        if len(match_docs) == 0:
+            raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
+        doc_content = self._decode_document(match_docs[0])
+        return {"warehouse_id": doc_content["location_id"]}
+
+    # Unused (for now)
+    def get_unit_list(self, location: str = None, format: str = "markdown_list"):
+        response = api_request.get_api_response(
+            url=GENESIS_QUERY_PREFIX + "/unit/list", params=None
+        )
+        print(response)
+        if isinstance(response, list):
+            if format == "markdown_list":
+                return "\n".join(
+                    "- {unit_name}".format(
+                        # unit_id=unit['unit_id'],
+                        unit_name=unit["unit_urn"],
+                        # unit_alias=unit['unit_alias']
+                    )
+                    for unit in response
+                )
+            raise Exception("Unknown format %s" % format)
+        else:
+            raise NotFoundError("No Unit found")
+
+    def encode_image_uri(self, data: bytes, format="image/png") -> str:
+        img_base64 = base64.b64encode(data).decode()
+        return "data:%s;base64,%s" % (format, img_base64)
+
+    def _decode_document(self, doc: Document) -> Union[str, dict]:
+        c_type = doc.metadata.get("content_type")
+        if c_type == "yaml":
+            return yaml.safe_load(doc.page_content)
+        elif c_type == "json":
+            return json.loads(doc.page_content)
+
+        return doc.page_content
