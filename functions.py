@@ -2,7 +2,6 @@ import json
 import yaml
 
 import base64
-import logging
 import pandas as pd
 import api_request
 from api_request import ChatMessage, ChatButton, genesis_endpoint_path
@@ -11,7 +10,7 @@ from operator import itemgetter
 import plotly.graph_objects as pgo
 from enum import Enum
 
-
+from logger import LOGGER, log_info
 from langchain.schema import Document
 
 """
@@ -32,9 +31,6 @@ Any other form will be converted to json and sent to OpenAI and repeat.
 
 
 """
-
-LOGGER = logging.getLogger(__name__)
-
 
 MAX_SENSORS_IN_STATUS = 1
 """How many sensors to give LLM to parse status"""
@@ -343,6 +339,7 @@ class Function:
         data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
         if data is None or data.get("dataset") is None:
+            LOGGER.warning(f"No Data recived for sensor between {time_from} to {time_to}")
             return ChatMessage(text="No data is available for the selected time range")
 
         chart = self._convert_genesis_sensor_data_to_plotly(data)
@@ -395,6 +392,7 @@ class Function:
             "end_time": time_to,
             "interval": agg_interval,
         }
+        LOGGER.info(f"Fetching report for {sensor_id_dict['sensor_id']} from: {time_from} to {time_to} with interval of {agg_interval}")
 
         _report_download_endpoint = genesis_endpoint_path(
             "/report/metric/{sensor_id}/{file_format}",
@@ -419,8 +417,10 @@ class Function:
         sensor_data = self._get_sensor_data(
             sensor_query, time_from, time_to, agg_interval
         )
+        LOGGER.info(f"fetching {methods} value in data between {time_from} to {time_to} with {agg_interval} interval")
 
         if sensor_data is None or sensor_data.get("dataset") is None:
+            LOGGER.warning("No data is available for the selected time range")
             return ChatMessage(text="No data is available for the selected time range")
 
         # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
@@ -488,6 +488,7 @@ class Function:
             type="genesis/warehouse/unit",  # Find only units
         )
         if len(match_docs) == 0:
+            LOGGER.error(f"Unit for query '{unit_query}' not found")
             raise NotFoundError(f"Unit for query '{unit_query}' not found")
         doc_content = self._decode_document(match_docs[0])
         return doc_content  # NOTE: This data ISN'T from LIVE DB!
@@ -505,6 +506,7 @@ class Function:
         warlvl_df = pd.DataFrame(warlvl_sensors)
 
         if len(warlvl_df) == 0:
+            LOGGER.warning("No units are present in this warehouse")
             return "No units are present in this warehouse"
 
         response_text_summary += "> Data format: Unit ID, `Name`, `Number of out_of_range sensors`, `Status`\n"
@@ -529,6 +531,7 @@ class Function:
     def get_warehouse_summary(self, warehouse_query: str):
         """Information about the warehouse (attendance, power, etc.)"""
         warehouse_id_dict = self.get_warehouse_id(warehouse_query)
+        LOGGER.info(f"Fetching warehouse level summary for warehouse id : {warehouse_id_dict['warehouse_id']}")
         response = api_request.get_genesis_response(
             api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary"
         )
@@ -580,9 +583,11 @@ class Function:
             sensor_query, type="genesis/sensor"  # Find only sensors
         )
         if len(match_docs) == 0:
+            LOGGER.error(f"Sensor for query '{sensor_query}' not found")
             raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
         doc_content = self._decode_document(match_docs[0])
         response = {"sensor_id": doc_content["sensor_id"]}
+        LOGGER.info(f"sensor_id found as {doc_content['sensor_id']}")
         if return_name:
             response["sensor_name"] = doc_content["sensor_given_name"]
         return response
@@ -595,8 +600,10 @@ class Function:
             type="genesis/warehouse/unit",  # Find only units
         )
         if len(match_docs) == 0:
+            LOGGER.error(f"Unit for query '{unit_query}' not found")
             raise NotFoundError(f"Unit for query '{unit_query}' not found")
         doc_content = self._decode_document(match_docs[0])
+        LOGGER.info(f"Unit ID found as : {doc_content['unit_id']}")
         return {"unit_id": doc_content["unit_id"]}
 
     def _get_sensor_data(
@@ -743,6 +750,7 @@ class Function:
             type="genesis/sensor",  # Find only sensors
         )
         if len(match_docs) == 0:
+            LOGGER.error(f"Sensor for query '{sensor_query}' not found")
             raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
         if single_result:
             return self._decode_document(match_docs[0])
@@ -755,8 +763,10 @@ class Function:
             warehouse_query, type="genesis/warehouse"  # Find only warehouses
         )
         if len(match_docs) == 0:
+            LOGGER.error(f"Warehouse for query '{warehouse_query}' not found")
             raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
         doc_content = self._decode_document(match_docs[0])
+        LOGGER.info(f"Warehouse_id found to be : {doc_content['location_id']}")
         return {"warehouse_id": doc_content["location_id"]}
 
     # Unused (for now)
@@ -775,8 +785,10 @@ class Function:
                     )
                     for unit in response
                 )
+            LOGGER.error("Unknown format %s" % format)
             raise Exception("Unknown format %s" % format)
         else:
+            LOGGER.error("No Unit Found")
             raise NotFoundError("No Unit found")
 
     def encode_image_uri(self, data: bytes, format="image/png") -> str:
