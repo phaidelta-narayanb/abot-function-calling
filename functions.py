@@ -5,7 +5,7 @@ import logging
 import base64
 import pandas as pd
 import api_request
-from api_request import ChatMessage, ChatButton, genesis_endpoint_path
+from api_request import ChatMessage, ChatButton, genesis_endpoint_path, create_download_cache_from_url
 from typing import Optional, List, Union, Dict
 from operator import itemgetter
 import plotly.graph_objects as pgo
@@ -429,11 +429,12 @@ class Function:
         _report_download_endpoint = genesis_endpoint_path(
             "/report/metric/{sensor_id}/{file_format}",
             format_kwargs={**sensor_id_dict, "file_format": file_format},
-            **para,
         )
 
+        cache_url = create_download_cache_from_url(_report_download_endpoint, para)
+
         return ChatMessage(
-            text="Report is ready to download", attachment=_report_download_endpoint
+            text="Report is ready to download", attachment=cache_url.get("url", _report_download_endpoint)
         )
 
     # TODO: Pass final value only, use python with aggregation api

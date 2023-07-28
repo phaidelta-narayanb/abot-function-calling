@@ -1,14 +1,27 @@
 import requests
 from dotenv import load_dotenv
 import os
+import re
+import io
+
+import logging
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Extra
 import time
+
+from tqdm import tqdm
+from tqdm.contrib.logging import logging_redirect_tqdm
 
 from requests.models import PreparedRequest
 
 
 load_dotenv()
+
+LOGGER = logging.getLogger(__name__)
+
+
+DOWNLOAD_CHUNK_SIZE = 0x1000
+"""Bytes chunk size used to download content"""
 
 FULFILLMENT_URL = os.getenv("FULFILLMENT_URL")
 
@@ -88,5 +101,49 @@ def get_genesis_response(api, params=None):
         raise RequestError(f"Error: {e}")
 
 
-def generate_cache(data: bytes, filename: str):
-    pass
+def get_filename_from_cd(cd):
+    """
+    Get filename from content-disposition
+    """
+    if not cd:
+        return
+    fname = re.findall('filename="(.+)"', cd)
+    if len(fname) == 0:
+        return
+    return fname[0]
+
+
+def create_download_cache_from_url(fetch_url: str, params=None):
+    LOGGER.info('Performing download request of file at "%s"', fetch_url)
+    download_response: requests.Response = requests.get(
+        fetch_url, headers=GENESIS_HEADER, params=params, stream=True
+    )
+    download_response.raise_for_status()
+
+    download_file_name = (
+        get_filename_from_cd(download_response.headers.get("content-disposition"))
+        or "download"
+    )
+    total_size_in_bytes = int(download_response.headers.get("content-length"))
+
+    LOGGER.info(
+        'Downloading file "%s" of size %d bytes...',
+        download_file_name,
+        total_size_in_bytes,
+    )
+
+    with io.BytesIO() as f:
+        f.name = download_file_name
+        with logging_redirect_tqdm():
+            pbar = tqdm(total=total_size_in_bytes, unit="iB", unit_scale=True)
+            for i, chunk in enumerate(
+                download_response.iter_content(DOWNLOAD_CHUNK_SIZE)
+            ):
+                pbar.update(len(chunk))
+                f.write(chunk)
+            pbar.close()
+            LOGGER.info("Downloaded %d chunks", i)
+        f.seek(0)
+
+        LOGGER.info("Uploading to cache...")
+        return requests.post(CACHE_URL, files={"file": f}).json()

@@ -160,7 +160,7 @@ class FunctionCallChain(ConversationChain):
             self.prompt.format_prompt(**user_input)
         ]  # Prompt messages for "input" key
         prompt_text[0].messages.extend(intermediate_messages)
-        LOGGER.info("Prompt input: %s", prompt_text)
+        LOGGER.debug("Prompt input: %s", prompt_text)
         return self.llm.generate_prompt(
             prompt_text,
             callbacks=run_manager.get_child() if run_manager else None,
