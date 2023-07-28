@@ -122,6 +122,7 @@ def get_statapi_aggregation_response(
     method: Union[AggregationMethod, Set[AggregationMethod]] = AggregationMethod.RECENT,
     index_col: Optional[str] = None,
     datetime_col: Optional[str] = None,
+    value_col: Optional[str] = None,
     **options,
 ) -> AggregationOut:
     response = requests.post(
@@ -134,7 +135,7 @@ def get_statapi_aggregation_response(
                 "datetime_column_names": datetime_col,
                 # AggregationIn
                 "method": method,
-                "aggregation_column": "value",
+                "aggregation_column": value_col,
                 "aggregation_options": options,
             },
             cls=CustomJSONEncoder,

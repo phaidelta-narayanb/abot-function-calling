@@ -9,11 +9,12 @@ from api_request import (
     ChatMessage,
     ChatButton,
     genesis_endpoint_path,
+    AggregationMethod,
     create_download_cache_from_url,
-    # get_statapi_aggregation_response,
+    get_statapi_aggregation_response,
     # get_statapi_outlier_response,
 )
-from typing import Optional, List, Union, Dict
+from typing import Optional, List, Union, Dict, Type
 from operator import itemgetter
 import plotly.graph_objects as pgo
 from enum import Enum
@@ -50,25 +51,21 @@ GENESIS_DATA_PREFIX = "/genesis/data"
 GENESIS_QUERY_PREFIX = "/genesis/query"
 
 
+def enum_list(enum_cls: Type[Enum]):
+    return list(map(lambda c: c.value, enum_cls))
+
+
 class AggregationInterval(str, Enum):
     I_15M = "15M"
     I_30M = "30M"
     I_1H = "1H"
     I_1D = "1D"
 
-    @classmethod
-    def list(cls):
-        return list(map(lambda c: c.value, cls))
-
 
 class GenesisItemState(str, Enum):
     NORMAL = "NORMAL"
     OUT_OF_RANGE = "OUT_OF_RANGE"
     INACTIVE = "INACTIVE"
-
-    @classmethod
-    def list(cls):
-        return list(map(lambda c: c.value, cls))
 
 
 AGGREGATION_INTERVAL_DESCRIPTION = "Aggregation interval used to aggregate data points for the given interval, not the same as time range (eg. today). Only set if specified, else the default is 15M"
@@ -130,7 +127,7 @@ genesis = [
                 },
                 "agg_interval": {
                     "type": "string",
-                    "enum": AggregationInterval.list(),
+                    "enum": enum_list(AggregationInterval),
                     "description": AGGREGATION_INTERVAL_DESCRIPTION,
                 },
             },
@@ -154,7 +151,7 @@ genesis = [
                 },
                 "agg_interval": {
                     "type": "string",
-                    "enum": AggregationInterval.list(),
+                    "enum": enum_list(AggregationInterval),
                     "description": AGGREGATION_INTERVAL_DESCRIPTION,
                 },
                 "file_format": {"type": "string", "enum": ["pdf", "xlsx"]},
@@ -173,7 +170,7 @@ genesis = [
                     "type": "array",
                     "items": {
                         "type": "string",
-                        "enum": ["Max", "Min", "Average"],
+                        "enum": enum_list(AggregationMethod),
                         "description": "Aggregation methods are statistical methods used to summarize and analyze data. They take a collection of values and produce a single value that represents some characteristic of the dataset",
                     },
                 },
@@ -187,7 +184,7 @@ genesis = [
                 },
                 "agg_interval": {
                     "type": "string",
-                    "enum": AggregationInterval.list(),
+                    "enum": enum_list(AggregationInterval),
                     "description": AGGREGATION_INTERVAL_DESCRIPTION,
                 },
             },
@@ -476,13 +473,18 @@ class Function:
     def get_summary_of_data(
         self,
         sensor_query: str,
-        methods: List[str],
+        methods: Union[str, List[str]],
         time_from: str = None,
         time_to: str = None,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
     ):
         if isinstance(agg_interval, str):
             agg_interval = AggregationInterval(agg_interval)
+
+        if isinstance(methods, list):
+            methods = list(map(AggregationMethod, methods))
+        else:
+            methods = [AggregationMethod(methods)]
 
         sensor_data = self._get_sensor_data(
             sensor_query, time_from, time_to, agg_interval
@@ -496,25 +498,28 @@ class Function:
             return ChatMessage(text="No data is available for the selected time range")
 
         # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
-        if isinstance(methods, str):
-            methods = [methods]
+        # if isinstance(methods, str):
+        #     methods = [methods]
 
         data = sensor_data["dataset"]
+        df = self._sensor_data_to_df(data)
 
-        df = pd.DataFrame.from_dict(data)
-        df = df[["x", "y", "state"]]
-        df = df.rename(columns={"x": "timestamp", "y": "value", "state": "status"})
+        return get_statapi_aggregation_response(df, methods, "x", "x", "y")
 
-        function = {
-            "Max": df["value"].max(),
-            "Min": df["value"].min(),
-            "Average": df["value"].mean(),
-        }
-        result = {}
+        # df = pd.DataFrame.from_dict(data)
+        # df = df[["x", "y", "state"]]
+        # df = df.rename(columns={"x": "timestamp", "y": "value", "state": "status"})
 
-        for method in methods:
-            result[method] = function[method]
-        return result
+        # function = {
+        #     "Max": df["value"].max(),
+        #     "Min": df["value"].min(),
+        #     "Average": df["value"].mean(),
+        # }
+        # result = {}
+
+        # for method in methods:
+        #     result[method] = function[method]
+        # return result
 
     def get_sensor_status(self, sensor_query: str):
         responses = []
@@ -540,7 +545,6 @@ class Function:
                 sensor
             )
 
-            LOGGER.info("Fetching status for sensor %s (%d)", sensor_name, sensor_id)
             responses.append(
                 {
                     "sensor_name": sensor_name,
@@ -708,6 +712,13 @@ class Function:
             api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
         )
 
+    def _sensor_data_to_df(self, dataset: List[Dict]) -> pd.DataFrame:
+        df = pd.DataFrame(dataset)
+        df["x"] = pd.to_datetime(df["x"], format="mixed").dt.tz_convert(
+            tz="Asia/Kolkata"
+        )
+        return df
+
     def _convert_genesis_sensor_data_to_plotly(self, sensor_data: dict) -> pgo.Figure:
         data, metric_name, measure_unit, control_limits, threshold = itemgetter(
             "dataset", "metric_name", "measure_unit", "control_limits", "threshold"
@@ -716,11 +727,7 @@ class Function:
         MTR_LTL = None
         MTR_UTL = None
 
-        df = pd.DataFrame(data)
-
-        df["x"] = pd.to_datetime(df["x"], format="mixed").dt.tz_convert(
-            tz="Asia/Kolkata"
-        )
+        df = self._sensor_data_to_df(data)
 
         df["lcl"] = control_limits.get("LCL")
         df["ucl"] = control_limits.get("UCL")
