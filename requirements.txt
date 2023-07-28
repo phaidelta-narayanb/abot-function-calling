@@ -1,7 +1,7 @@
 openai
 openai-function-call
 python-dotenv
-langchain~=0.0.244
+langchain~=0.0.230
 sentence_transformers
 pgvector
 pandas
