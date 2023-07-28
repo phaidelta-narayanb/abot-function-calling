@@ -23,6 +23,9 @@ LOGGER = logging.getLogger(__name__)
 DOWNLOAD_CHUNK_SIZE = 0x1000
 """Bytes chunk size used to download content"""
 
+DOWNLOAD_TIMEOUT = 60*3
+
+
 FULFILLMENT_URL = os.getenv("FULFILLMENT_URL")
 
 GENESIS_URL = os.getenv("GENESIS_URL")
@@ -116,7 +119,7 @@ def get_filename_from_cd(cd):
 def create_download_cache_from_url(fetch_url: str, params=None):
     LOGGER.info('Performing download request of file at "%s"', fetch_url)
     download_response: requests.Response = requests.get(
-        fetch_url, headers=GENESIS_HEADER, params=params, stream=True
+        fetch_url, headers=GENESIS_HEADER, params=params, stream=True, timeout=DOWNLOAD_TIMEOUT
     )
     download_response.raise_for_status()
 
