@@ -37,6 +37,8 @@ GENESIS_URL = os.getenv("GENESIS_URL")
 
 CACHE_URL = os.getenv("CACHE_URL")
 
+STATAPI_URL = os.getenv("STATAPI_URL")
+
 GENESIS_HEADER = {"Authorization": os.getenv("GENESIS_AUTH_TOKEN")}
 
 
@@ -154,7 +156,7 @@ def get_statapi_outlier_response(
     value_col: Optional[str] = None,
 ) -> AggregationOut:
     response = requests.post(
-        "http://localhost:8001/statistics/outliers",
+        f"{STATAPI_URL}/statistics/outliers",
         data=json.dumps(
             {
                 # DataIn
