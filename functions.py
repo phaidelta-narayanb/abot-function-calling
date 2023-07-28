@@ -5,7 +5,14 @@ import logging
 import base64
 import pandas as pd
 import api_request
-from api_request import ChatMessage, ChatButton, genesis_endpoint_path, create_download_cache_from_url
+from api_request import (
+    ChatMessage,
+    ChatButton,
+    genesis_endpoint_path,
+    create_download_cache_from_url,
+    # get_statapi_aggregation_response,
+    # get_statapi_outlier_response,
+)
 from typing import Optional, List, Union, Dict
 from operator import itemgetter
 import plotly.graph_objects as pgo
@@ -228,7 +235,16 @@ genesis = [
         "description": "Use to get list of sensor information. It returns list of all sensor information, can be used to get status of sensors in a unit or warehouse also.",
         "parameters": {
             "type": "object",
-            "properties": {"sensor_query": {"type": "string"}},
+            "properties": {
+                "sensor_query": {
+                    "type": "string",
+                    "description": 'name or type of the sensor mentioned, or "*" for all',
+                },
+                "unit_filter": {
+                    "type": "string",
+                    "description": 'Which unit was requested, if any. "*" if all units requested, or "." if warehouse level',
+                },
+            },
             "required": ["sensor_query"],
         },
     },
@@ -271,10 +287,13 @@ genesis = [
         "parameters": {
             "type": "object",
             "properties": {
-                "sensor_query": {"type": "string"},
-                "unit_query": {
+                "sensor_query": {
                     "type": "string",
-                    "description": "Which unit was requested, if any",
+                    "description": 'name or type of the sensor mentioned, or "*" for all',
+                },
+                "unit_filter": {
+                    "type": "string",
+                    "description": 'Which unit was requested, if any. "*" if all units requested, or "." if warehouse level',
                 },
                 "health_state": {"type": "string"},
                 "is_warehouse_level": {
@@ -350,7 +369,7 @@ class Function:
         docs_and_scores = genesisdb.similarity_search_with_score(
             doc_query, k=search_k, filter=filters
         )
-        LOGGER.info(f"Got docs: {docs_and_scores}\n====")
+        LOGGER.debug(f"Got docs: {docs_and_scores}\n====")
         for doc, score in filter(lambda x: x[1] <= max_distance, docs_and_scores):
             docs.append(doc)
             distances.append(score)
@@ -364,6 +383,9 @@ class Function:
         time_to: str,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
     ) -> ChatMessage:
+        if isinstance(agg_interval, str):
+            agg_interval = AggregationInterval(agg_interval)
+
         data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
         if data is None or data.get("dataset") is None:
@@ -373,6 +395,7 @@ class Function:
             return ChatMessage(text="No data is available for the selected time range")
 
         chart = self._convert_genesis_sensor_data_to_plotly(data)
+        chart.show()
 
         message = dict()
         message["custom"] = {}
@@ -382,18 +405,18 @@ class Function:
             chart.layout.title.text,
             pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
             pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-            str(agg_interval),
+            agg_interval.value,
         )
 
-        try:
-            message["image"] = self._generate_plotly_preview_image(chart)
-        except Exception as e:
-            message[
-                "image"
-            ] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
-            LOGGER.warning("Generating preview failed:", exc_info=e)
+        # try:
+        #     message["image"] = self._generate_plotly_preview_image(chart)
+        # except Exception as e:
+        #     message[
+        #         "image"
+        #     ] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
+        #     LOGGER.warning("Generating preview failed:", exc_info=e)
 
-        message["custom"]["chart"] = json.loads(chart.to_json())
+        # message["custom"]["chart"] = json.loads(chart.to_json())
 
         message["buttons"].extend(
             [
@@ -416,6 +439,9 @@ class Function:
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
         file_format: str = "pdf",
     ):
+        if isinstance(agg_interval, str):
+            agg_interval = AggregationInterval(agg_interval)
+
         sensor_id_dict = self.get_sensor_id(sensor_query)
         para = {
             "start_time": time_from,
@@ -429,13 +455,20 @@ class Function:
         _report_download_endpoint = genesis_endpoint_path(
             "/report/metric/{sensor_id}/{file_format}",
             format_kwargs={**sensor_id_dict, "file_format": file_format},
-            params=para
+            params=para,
         )
 
         cache_url = create_download_cache_from_url(_report_download_endpoint)
 
         return ChatMessage(
-            text="Report is ready to download", attachment=cache_url.get("url", _report_download_endpoint)
+            text="Report ready for download: %s [%s till %s, %s interval]"
+            % (
+                sensor_query,  # TODO: Temporary
+                pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+                pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+                agg_interval.value,
+            ),
+            attachment=cache_url.get("url", _report_download_endpoint),
         )
 
     # TODO: Pass final value only, use python with aggregation api
@@ -448,6 +481,9 @@ class Function:
         time_to: str = None,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
     ):
+        if isinstance(agg_interval, str):
+            agg_interval = AggregationInterval(agg_interval)
+
         sensor_data = self._get_sensor_data(
             sensor_query, time_from, time_to, agg_interval
         )
@@ -578,10 +614,12 @@ class Function:
     def get_sensor_list(self, sensor_query: str, unit_filter: Optional[str] = None):
         responses = []
         LOGGER.info("Fetching list of all sensors")
-        # filter_unit_id = None
+        filter_unit_id = None
 
-        # if unit_filter is not None and len(unit_filter) > 0:
-        #     filter_unit_id = self.get_unit_id(unit_filter)
+        if unit_filter is not None and len(unit_filter) > 0:
+            filter_unit_id = self.get_unit_id(unit_filter)
+
+        LOGGER.info("Unit filter: %s", filter_unit_id)
 
         for sensor in self.get_sensor_info(
             sensor_query=sensor_query, single_result=False, max_results=20
@@ -602,6 +640,9 @@ class Function:
                 sensor
             )
 
+            if sensor_id is None:
+                sensor_id = -1
+
             # if filter_unit_id is not None:
             #     if sensor['sensor_unit_at']
 
@@ -614,7 +655,7 @@ class Function:
                     "health_state": sensor_health,
                 }
             )
-            LOGGER.info("Got sensor %d info", sensor_id)
+            LOGGER.debug("Got sensor %d info", sensor_id)
         return responses
 
     def get_sensor_id(self, sensor_query: str, return_name: bool = False):
@@ -653,6 +694,9 @@ class Function:
         time_to: str,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
     ) -> dict:
+        if isinstance(agg_interval, str):
+            agg_interval = AggregationInterval(agg_interval)
+
         sensor_id_dict = self.get_sensor_id(sensor_query)
         para = {
             "start_time": time_from,
@@ -673,9 +717,11 @@ class Function:
         MTR_UTL = None
 
         df = pd.DataFrame(data)
+
         df["x"] = pd.to_datetime(df["x"], format="mixed").dt.tz_convert(
             tz="Asia/Kolkata"
         )
+
         df["lcl"] = control_limits.get("LCL")
         df["ucl"] = control_limits.get("UCL")
 
@@ -691,7 +737,12 @@ class Function:
             [df["state"].str.title(), df["minmax"].apply(pd.Series)], axis=1
         )
 
+        df["is_outlier"] = (df["y"] < df["lcl"]) | (df["y"] > df["ucl"])
+
+        df_outliers = df[df["is_outlier"]]
+
         fig = pgo.Figure()
+
         fig.add_trace(
             pgo.Scatter(
                 x=df["x"],
@@ -712,6 +763,16 @@ class Function:
                 hovertemplate=f"%{{y}} {measure_unit[0]} (%{{customdata[0]}})<br>Low: %{{customdata[1]:.2f}}  High: %{{customdata[2]:.2f}}<br><extra></extra>",
             )
         )
+
+        if not df_outliers.empty:
+            fig.add_trace(
+                pgo.Scatter(
+                    x=df_outliers["x"],
+                    y=df_outliers["y"],
+                    mode="markers",
+                    name="Outlier",
+                )
+            )
 
         fig.update_layout(
             xaxis_title="Time",
@@ -784,6 +845,10 @@ class Function:
         self, sensor_query: str, single_result: bool = True, max_results: int = 999
     ) -> Union[dict, List[dict]]:
         """Returns sensor details"""
+        if sensor_query == "*":
+            sensor_query = "sensor_id"
+            max_results = 999
+
         match_docs, distances = self._find_documents(
             sensor_query,
             search_k=1
@@ -850,18 +915,24 @@ class Function:
     def get_sensor_status_filtered_by_health_status(
         self,
         sensor_query: str,
-        unit_query: Optional[str] = None,
+        unit_filter: Optional[str] = None,
         health_state: Optional[GenesisItemState] = None,
         is_warehouse_level: bool = False,
     ) -> ChatMessage:
-        if unit_query is not None and len(unit_query) == 0:
-            unit_query = None
+        sensor_list = self.get_sensor_list(sensor_query, unit_filter=unit_filter)
 
         try:
             health_state = GenesisItemState(health_state)
         except ValueError:
             health_state = None
-        if is_warehouse_level is not None:
-            pass
+        # if is_warehouse_level is not None:
+        #     pass
 
-        return ChatMessage(text="lol")
+        output = "\n".join(
+            "- {sensor_name} ({health_state})".format(
+                sensor_name=sensor["sensor_name"], health_state=sensor["health_state"]
+            )
+            for sensor in sensor_list
+        )
+
+        return ChatMessage(text=output)

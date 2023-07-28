@@ -4,8 +4,13 @@ import os
 import re
 import io
 
+from enum import Enum
+
+import pandas as pd
+from datetime import datetime
+import json
 import logging
-from typing import Optional, List, Dict, Any
+from typing import Optional, Union, List, Dict, Any, Set
 from pydantic import BaseModel, Extra
 import time
 
@@ -23,7 +28,7 @@ LOGGER = logging.getLogger(__name__)
 DOWNLOAD_CHUNK_SIZE = 0x1000
 """Bytes chunk size used to download content"""
 
-DOWNLOAD_TIMEOUT = 60*3
+DOWNLOAD_TIMEOUT = 60 * 3
 
 
 FULFILLMENT_URL = os.getenv("FULFILLMENT_URL")
@@ -46,6 +51,36 @@ class RequestError(Exception):
 class ChatButton(BaseModel):
     title: str
     payload: str
+
+
+class AggregationMethod(str, Enum):
+    RECENT = "recent"
+    AVERAGE = "average"
+    MINIMUM = "minimum"
+    MAXIMUM = "maximum"
+    STDDEV = "stddev"
+    MEDIAN = "median"
+    COUNT = "count"
+    COMPLIANCE = "compliance"
+    QUANTILE = "quantile"
+    SUMMARY = "summary"
+
+
+AggregationOut = Dict[AggregationMethod, Union[float, int]]
+
+
+class CustomJSONEncoder(json.JSONEncoder):
+    def default(self, o):
+        if isinstance(o, pd.DataFrame):
+            return o.to_dict(orient="records")
+        if isinstance(o, pd.Series):
+            return o.to_dict()
+        if isinstance(o, (pd.Timestamp, datetime)):
+            return o.isoformat()
+        if isinstance(o, set):
+            return list(o)
+        LOGGER.warning("Custom JSON encoder couldn't encode %s.", str(type(o)))
+        return super().default(o)
 
 
 class ChatMessage(BaseModel):
@@ -80,6 +115,61 @@ def get_api_response(url, params):
                 )
     except requests.exceptions.RequestException as e:
         raise RequestError(f"Error: {e}")
+
+
+def get_statapi_aggregation_response(
+    data: Union[pd.DataFrame, pd.Series],
+    method: Union[AggregationMethod, Set[AggregationMethod]] = AggregationMethod.RECENT,
+    index_col: Optional[str] = None,
+    datetime_col: Optional[str] = None,
+    **options,
+) -> AggregationOut:
+    response = requests.post(
+        "http://localhost:8001/statistics/aggregation",
+        data=json.dumps(
+            {
+                # DataIn
+                "data": data,
+                "index_column_names": index_col,
+                "datetime_column_names": datetime_col,
+                # AggregationIn
+                "method": method,
+                "aggregation_column": "value",
+                "aggregation_options": options,
+            },
+            cls=CustomJSONEncoder,
+        ),
+        headers={"Content-Type": "application/json"},
+    )
+    response.raise_for_status()
+
+    return response.json()
+
+
+def get_statapi_outlier_response(
+    data: Union[pd.DataFrame, pd.Series],
+    index_col: Optional[str] = None,
+    datetime_col: Optional[str] = None,
+    value_col: Optional[str] = None,
+) -> AggregationOut:
+    response = requests.post(
+        "http://localhost:8001/statistics/outliers",
+        data=json.dumps(
+            {
+                # DataIn
+                "data": data,
+                "index_column_names": index_col,
+                "datetime_column_names": datetime_col,
+                # OutliersIn
+                "outliers_column": value_col,
+            },
+            cls=CustomJSONEncoder,
+        ),
+        headers={"Content-Type": "application/json"},
+    )
+    response.raise_for_status()
+
+    return response.json()
 
 
 def genesis_endpoint_path(api: str, format_kwargs={}, **params) -> str:
@@ -119,7 +209,11 @@ def get_filename_from_cd(cd):
 def create_download_cache_from_url(fetch_url: str, params=None):
     LOGGER.info('Performing download request of file at "%s"', fetch_url)
     download_response: requests.Response = requests.get(
-        fetch_url, headers=GENESIS_HEADER, params=params, stream=True, timeout=DOWNLOAD_TIMEOUT
+        fetch_url,
+        headers=GENESIS_HEADER,
+        params=params,
+        stream=True,
+        timeout=DOWNLOAD_TIMEOUT,
     )
     download_response.raise_for_status()
 
