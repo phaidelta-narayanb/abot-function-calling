@@ -272,7 +272,7 @@ PROMPT_FORMAT = ChatPromptTemplate.from_messages(
     [
         SystemMessagePromptTemplate(
             prompt=PromptTemplate.from_template(
-                """Given the context, fulfill the query below it. Use markdown for output. Give concise, point-wise answer (points starting with -). Don't be descriptive, only provide requested information. Data with timestamp will be in UTC if not specified, convert it to IST. If an error occurs in function, ask user to clarify if needed. If information is not found, say it is not available.
+                """Given the context, fulfill the query below it. Use markdown for output. Give concise, point-wise answer (points starting with -). Don't be descriptive, only provide requested information. Data with timestamp will be in UTC if not specified, convert it to IST. If an error occurs in function, ask user to clarify if needed. If information is not found, say it is not available. Do not repeat sentences from history, try to use functions.
 Example:
 (for sensor) Query: get me status and last value of verna w1 b2 ff b Humidity
 - Name: B2_FF_1_rh
