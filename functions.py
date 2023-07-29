@@ -644,7 +644,7 @@ class Function:
         LOGGER.info("Unit filter: %s", str(filter_unit_id))
 
         for sensor in self.get_sensor_info(
-            sensor_query=sensor_query, single_result=False, max_results=20
+            sensor_query=sensor_query, single_result=False, max_results=999
         ):
             (
                 sensor_id,
