@@ -954,7 +954,7 @@ class Function:
         except ValueError:
             health_state = None
 
-        output = "\n".join(
+        all_filtered_sensors = [
             "- {sensor_name} - {sensor_value} ({health_state})".format(
                 sensor_name=sensor["sensor_name"],
                 sensor_value=sensor["last_value"],
@@ -962,9 +962,13 @@ class Function:
             )
             for sensor in sensor_list
             if (health_state is None) or (sensor["health_state"] == health_state)
-        )
+        ]
 
-        return ChatMessage(text=output)
+        if len(all_filtered_sensors) > 0:
+            output = "\n".join(all_filtered_sensors)
+
+            return ChatMessage(text=output)
+        return ChatMessage(text="No sensors found")
 
     def list_of_warehouses(self):
         return ["Verna"]  # TODO: Replace stub
