@@ -961,6 +961,7 @@ class Function:
                 health_state=sensor["health_state"],
             )
             for sensor in sensor_list
+            if (health_state is None) or (sensor["health_state"] == health_state)
         )
 
         return ChatMessage(text=output)
