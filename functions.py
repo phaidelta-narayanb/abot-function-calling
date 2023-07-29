@@ -623,14 +623,19 @@ class Function:
         )
         return response
 
-    def get_sensor_list(self, sensor_query: str, unit_filter: Optional[str] = None):
+    def get_sensor_list(
+        self,
+        sensor_query: str,
+        unit_filter: Optional[str] = None,
+        is_warehouse_level: Optional[bool] = None,
+    ):
         responses = []
         LOGGER.info("Fetching list of all sensors")
         filter_unit_id = None
 
         if unit_filter is not None and len(unit_filter) > 0:
             if unit_filter != "*":
-                if unit_filter == ".":
+                if unit_filter == "." or is_warehouse_level:
                     # Warehouse-level
                     filter_unit_id = {"unit_id": 10}  # TODO: This is hardcoded now
                 else:
@@ -940,18 +945,20 @@ class Function:
         health_state: Optional[GenesisItemState] = None,
         is_warehouse_level: bool = False,
     ) -> ChatMessage:
-        sensor_list = self.get_sensor_list(sensor_query, unit_filter=unit_filter)
+        sensor_list = self.get_sensor_list(
+            sensor_query, unit_filter=unit_filter, is_warehouse_level=is_warehouse_level
+        )
 
         try:
             health_state = GenesisItemState(health_state)
         except ValueError:
             health_state = None
-        # if is_warehouse_level is not None:
-        #     pass
 
         output = "\n".join(
-            "- {sensor_name} ({health_state})".format(
-                sensor_name=sensor["sensor_name"], health_state=sensor["health_state"]
+            "- {sensor_name} - {sensor_value} ({health_state})".format(
+                sensor_name=sensor["sensor_name"],
+                sensor_value=sensor["last_value"],
+                health_state=sensor["health_state"],
             )
             for sensor in sensor_list
         )
