@@ -62,8 +62,9 @@ available_functions = {
     "get_unit_status": functions.get_unit_status,
     "get_units_summary": functions.get_units_summary,
     "get_warehouse_summary": functions.get_warehouse_summary,
+    "list_of_warehouses": functions.list_of_warehouses,
     # "get_sensor_list": functions.get_sensor_list,
-    "get_sensor_status_filtered_by_health_status": functions.get_sensor_status_filtered_by_health_status,
+    "get_sensor_list_filtered_by_health_status": functions.get_sensor_list_filtered_by_health_status,
     # "get_unit_list": functions.get_unit_list
 }
 
@@ -251,7 +252,7 @@ class FunctionCallChain(ConversationChain):
                 or len(response_message.content) > 0
             ):
                 # Simple reply from the AI
-                LOGGER.info("GPT direct reply: %s", response_message.content)
+                LOGGER.info("GPT direct reply: %s", repr(response_message.content))
                 return ChatMessage(text=response_message.content)
             return response_message
 

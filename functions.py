@@ -227,24 +227,24 @@ genesis = [
             "required": ["unit_query"],
         },
     },
-    {
-        "name": "get_sensor_list",
-        "description": "Use to get list of sensor information. It returns list of all sensor information, can be used to get status of sensors in a unit or warehouse also.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "sensor_query": {
-                    "type": "string",
-                    "description": 'name or type of the sensor mentioned, or "*" for all',
-                },
-                "unit_filter": {
-                    "type": "string",
-                    "description": 'Which unit was requested, if any. "*" if all units requested, or "." if warehouse level',
-                },
-            },
-            "required": ["sensor_query"],
-        },
-    },
+    # {
+    #     "name": "get_sensor_list",
+    #     "description": "Use to get list of sensor information. It returns list of all sensor information, can be used to get status of sensors in a unit or warehouse also.",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {
+    #             "sensor_query": {
+    #                 "type": "string",
+    #                 "description": 'name or type of the sensor mentioned, or "*" for all',
+    #             },
+    #             "unit_filter": {
+    #                 "type": "string",
+    #                 "description": 'Which unit was requested, if any. "*" if all units requested, or "." if warehouse level',
+    #             },
+    #         },
+    #         "required": ["sensor_query"],
+    #     },
+    # },
     # {
     #     "name": "get_unit_list",
     #     "description": "Use to get list of unit with location information if nothing is provided pass None.",
@@ -270,6 +270,14 @@ genesis = [
         },
     },
     {
+        "name": "list_of_warehouses",
+        "description": "Use to get list of all warehouses present",
+        "parameters": {
+            "type": "object",
+            "properties": {},
+        },
+    },
+    {
         "name": "get_warehouse_summary",
         "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `get_units_summary`. Show unit's alias in parenthesis whenever present.",
         "parameters": {
@@ -279,7 +287,7 @@ genesis = [
         },
     },
     {
-        "name": "get_sensor_status_filtered_by_health_status",
+        "name": "get_sensor_list_filtered_by_health_status",
         "description": "Use to get sensors list by query (unit or warehouse level either) and filtered by status (normal, inactive, out, etc.)",
         "parameters": {
             "type": "object",
@@ -621,9 +629,14 @@ class Function:
         filter_unit_id = None
 
         if unit_filter is not None and len(unit_filter) > 0:
-            filter_unit_id = self.get_unit_id(unit_filter)
+            if unit_filter != "*":
+                if unit_filter == ".":
+                    # Warehouse-level
+                    filter_unit_id = {"unit_id": 10}  # TODO: This is hardcoded now
+                else:
+                    filter_unit_id = self.get_unit_id(unit_filter)
 
-        LOGGER.info("Unit filter: %s", filter_unit_id)
+        LOGGER.info("Unit filter: %s", str(filter_unit_id))
 
         for sensor in self.get_sensor_info(
             sensor_query=sensor_query, single_result=False, max_results=20
@@ -647,8 +660,9 @@ class Function:
             if sensor_id is None:
                 sensor_id = -1
 
-            # if filter_unit_id is not None:
-            #     if sensor['sensor_unit_at']
+            if filter_unit_id is not None:
+                if sensor["sensor_unit_at"]["unit_id"] != filter_unit_id["unit_id"]:
+                    continue
 
             responses.append(
                 {
@@ -919,7 +933,7 @@ class Function:
 
         return doc.page_content
 
-    def get_sensor_status_filtered_by_health_status(
+    def get_sensor_list_filtered_by_health_status(
         self,
         sensor_query: str,
         unit_filter: Optional[str] = None,
@@ -943,3 +957,6 @@ class Function:
         )
 
         return ChatMessage(text=output)
+
+    def list_of_warehouses(self):
+        return ["Verna"]  # TODO: Replace stub
