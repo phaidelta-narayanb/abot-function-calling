@@ -1,6 +1,5 @@
 from pydantic import BaseSettings, AnyUrl
 
-from pathlib import PurePath
 from datetime import timedelta
 
 
@@ -15,5 +14,5 @@ class GenesisSettings(BaseSettings):
 
 
 class GenesisVectorStoreSettings(GenesisSettings):
-    cache_path: PurePath = ".cache/requests.db"
+    cache_path: str = ".cache/requests.db"
     requests_cache_expiry: timedelta = timedelta(minutes=3)
