@@ -13,6 +13,6 @@ class GenesisSettings(BaseSettings):
         env_prefix = 'genesis_'
 
 
-class GenesisVectorStoreSettings(GenesisSettings):
+class APISettings(GenesisSettings):
     cache_path: str = ".cache/requests.db"
     requests_cache_expiry: timedelta = timedelta(minutes=3)
