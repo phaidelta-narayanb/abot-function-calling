@@ -56,11 +56,12 @@ GENESIS_QUERY_PREFIX = "/genesis/query"
 def enum_list(enum_cls: Type[Enum]):
     return list(map(lambda c: c.value, enum_cls))
 
+
 def get_sensor_type(query):
     llm = OpenAI(temperature=0.9)
     prompt = PromptTemplate(
-    input_variables=["sensor_query"],
-    template = """You are a sensor type extractor bot.
+        input_variables=["sensor_query"],
+        template="""You are a sensor type extractor bot.
     select most relatable sensor type from : ['Temperature', 'RH', 'Fire','EM','Material','Solar','Man','DG','Emergency','Water tank']
     eg: 
         -"Vesda" : Fire
@@ -69,12 +70,10 @@ def get_sensor_type(query):
         -"verna B1 Ground floor humidity" : RH
 
     Question: {sensor_query}
-    AI: """
-
+    AI: """,
     )
     chain = LLMChain(llm=llm, prompt=prompt)
     return chain.run(query)
-
 
 
 class AggregationInterval(str, Enum):
@@ -437,15 +436,15 @@ class Function:
             agg_interval.value,
         )
 
-        # try:
-        #     message["image"] = self._generate_plotly_preview_image(chart)
-        # except Exception as e:
-        #     message[
-        #         "image"
-        #     ] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
-        #     LOGGER.warning("Generating preview failed:", exc_info=e)
+        try:
+            message["image"] = self._generate_plotly_preview_image(chart)
+        except Exception as e:
+            message[
+                "image"
+            ] = "https://tcrf.net/images/d/d6/RiseAndFallCivilizationsAtWar_bld_yechurcht.dds.png"
+            LOGGER.warning("Generating preview failed:", exc_info=e)
 
-        # message["custom"]["chart"] = json.loads(chart.to_json())
+        message["custom"]["chart"] = json.loads(chart.to_json())
 
         message["buttons"].extend(
             [
@@ -908,7 +907,7 @@ class Function:
             type="genesis/sensor",  # Find only sensors
         )
         sensor_type = get_sensor_type(sensor_query).strip()
-        LOGGER.info(f"Recived sensor type as : {sensor_type}")
+        LOGGER.info(f"Received sensor type as : {sensor_type}")
 
         if len(match_docs) == 0:
             LOGGER.error(f"Sensor for query '{sensor_query}' not found")
@@ -919,7 +918,11 @@ class Function:
             return self._decode_document(match_docs[0])
         else:
             LOGGER.info(f"Found {len(match_docs)} No. of sensor_info ")
-            return [self._decode_document(doc) for doc in match_docs if sensor_type in self._decode_document(doc)['sensor_subtype']]
+            return [
+                self._decode_document(doc)
+                for doc in match_docs
+                if sensor_type in self._decode_document(doc)["sensor_subtype"]
+            ]
 
     def get_warehouse_id(self, warehouse_query: str):
         """Returns only the warehouse(location) id"""

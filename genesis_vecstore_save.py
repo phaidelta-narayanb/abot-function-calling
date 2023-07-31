@@ -84,6 +84,8 @@ class GenesisItemState(str, enum.Enum):
     NORMAL = "NORMAL"
     OUT_OF_RANGE = "OUT_OF_RANGE"
     INACTIVE = "INACTIVE"
+    CRITICAL_ACTIVE = "CRITICAL_ACTIVE"
+    RESOLVED = "RESOLVED"
 
 
 class GenesisLocationBase(BaseModel, extra=Extra.ignore):
