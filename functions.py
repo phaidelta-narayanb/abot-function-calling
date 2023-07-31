@@ -897,6 +897,9 @@ class Function:
         if sensor_query == "*":
             sensor_query = "sensor_id"
             max_results = 999
+            sensor_type = None
+        else:
+            sensor_type = get_sensor_type(sensor_query).strip()
 
         match_docs, distances = self._find_documents(
             sensor_query,
@@ -906,7 +909,6 @@ class Function:
             max_distance=0.85,
             type="genesis/sensor",  # Find only sensors
         )
-        sensor_type = get_sensor_type(sensor_query).strip()
         LOGGER.info(f"Received sensor type as : {sensor_type}")
 
         if len(match_docs) == 0:
@@ -916,6 +918,8 @@ class Function:
         if single_result:
             LOGGER.info(f"Found sensor_info {match_docs[0]}")
             return self._decode_document(match_docs[0])
+        elif sensor_type is None:
+            return [self._decode_document(doc) for doc in match_docs]
         else:
             LOGGER.info(f"Found {len(match_docs)} No. of sensor_info ")
             return [
@@ -996,6 +1000,7 @@ class Function:
             for sensor in sensor_list
             if (health_state is None) or (sensor["health_state"] == health_state)
         ]
+        LOGGER.info(f"Filtered all sensor with sensor_health : {health_state}")
 
         if len(all_filtered_sensors) > 0:
             output = "\n".join(all_filtered_sensors)
