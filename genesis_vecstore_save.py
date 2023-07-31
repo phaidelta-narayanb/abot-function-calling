@@ -25,34 +25,19 @@ import enum
 import itertools
 import time
 from typing import List, Optional, Union
-from urllib.parse import urljoin
+from api_cache import LiveServerCachedSession, REQUESTS_CACHE
 
 import tqdm
 from langchain.schema import Document
 from pydantic import BaseModel, Extra, Field
 from pydantic_yaml import to_yaml_str
-from requests_cache import CachedSession, SQLiteCache
 
-from config import GenesisVectorStoreSettings
+from config import APISettings
 from vectorstore.genesis_pg import genesisdb
 
-_settings = GenesisVectorStoreSettings()
+_settings = APISettings()
 
 VECTORSTORE = genesisdb
-
-REQUESTS_CACHE = SQLiteCache(db_path=_settings.cache_path, wal=True)
-
-
-class LiveServerSession(CachedSession):
-    """Session with base url"""
-
-    def __init__(self, base_url: Optional[str] = None, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.base_url = base_url
-
-    def request(self, method, url, *args, **kwargs):
-        url = urljoin(self.base_url.rstrip("/") + "/", url.lstrip("/"))
-        return super().request(method, url, *args, **kwargs)
 
 
 def make_batches(items: List, batch_size: int = 1) -> List:
@@ -389,7 +374,7 @@ def genesis_counting(model: Genesis):
     }
 
 
-def scrape_all_genesis(sess: LiveServerSession) -> dict:
+def scrape_all_genesis(sess: LiveServerCachedSession) -> dict:
     """Sequential scrape of all data from APIs of Genesis"""
     raw_responses = {}
 
@@ -537,7 +522,7 @@ def parse_genesis_apis(responses: dict):
 
 def perform_api_fetch_and_save_vectorstore():
     """Main method to fetch all data from API and save to the vectorstore"""
-    with LiveServerSession(
+    with LiveServerCachedSession(
         base_url=_settings.api_base_url,
         backend=REQUESTS_CACHE,
         expire_after=_settings.requests_cache_expiry,
