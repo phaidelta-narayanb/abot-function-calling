@@ -1,0 +1,9 @@
+python-dotenv
+langchain~=0.0.230
+sentence_transformers
+pgvector
+psycopg2
+pydantic-yaml
+requests-cache
+tqdm
+pyyaml
