@@ -9,8 +9,8 @@ class GenesisSettings(BaseSettings):
     twc_warlvl_id = 10
 
     class Config:
-        env_file = '.env'
-        env_prefix = 'genesis_'
+        env_file = ".env"
+        env_prefix = "genesis_"
 
 
 class APISettings(GenesisSettings):

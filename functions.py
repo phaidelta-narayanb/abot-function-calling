@@ -1,28 +1,28 @@
-import json
-import yaml
-
-import logging
 import base64
-import pandas as pd
-import api_request
-from api_request import (
-    ChatMessage,
-    ChatButton,
-    genesis_endpoint_path,
-    AggregationMethod,
-    create_download_cache_from_url,
-    get_statapi_aggregation_response,
-    # get_statapi_outlier_response,
-)
-from typing import Optional, List, Union, Dict, Type
-from operator import itemgetter
-import plotly.graph_objects as pgo
+import json
+import logging
 from enum import Enum
+from operator import itemgetter
+from typing import Dict, List, Optional, Type, Union
 
-from langchain.schema import Document
+import pandas as pd
+import plotly.graph_objects as pgo
+import yaml
+from langchain.chains import LLMChain
 from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
-from langchain.chains import LLMChain
+from langchain.schema import Document
+
+import api_request
+from api_request import (
+    AggregationMethod,  # get_statapi_outlier_response,
+    ChatButton,
+    ChatMessage,
+    create_download_cache_from_url,
+    genesis_endpoint_path,
+    get_statapi_aggregation_response,
+)
+from genesis_models import AggregationInterval, GenesisItemState
 
 LOGGER = logging.getLogger(__name__)
 
@@ -74,19 +74,6 @@ def get_sensor_type(query):
     )
     chain = LLMChain(llm=llm, prompt=prompt)
     return chain.run(query)
-
-
-class AggregationInterval(str, Enum):
-    I_15M = "15M"
-    I_30M = "30M"
-    I_1H = "1H"
-    I_1D = "1D"
-
-
-class GenesisItemState(str, Enum):
-    NORMAL = "NORMAL"
-    OUT_OF_RANGE = "OUT_OF_RANGE"
-    INACTIVE = "INACTIVE"
 
 
 AGGREGATION_INTERVAL_DESCRIPTION = "Aggregation interval used to aggregate data points for the given interval, not the same as time range (eg. today). Only set if specified, else the default is 15M"
@@ -321,7 +308,10 @@ genesis = [
                     "type": "string",
                     "description": 'Which unit was requested, if any. "*" if all units requested, or "." if warehouse level',
                 },
-                "health_state": {"type": "string"},
+                "health_state": {
+                    "type": "string",
+                    "enum": enum_list(GenesisItemState),
+                },
                 "is_warehouse_level": {
                     "type": "boolean",
                     "description": "Whether requested for a sensor at warehouse level",
@@ -350,9 +340,9 @@ def _get_nested_or_none(self, obj, *keys):
 
 
 _state_to_marker_color: Dict[str, str] = {
-    "normal": "green",
-    "out_of_range": "red",
-    "inactive": "gray",
+    GenesisItemState.NORMAL: "green",
+    GenesisItemState.OUT_OF_RANGE: "red",
+    GenesisItemState.INACTIVE: "gray",
 }
 
 
@@ -423,7 +413,7 @@ class Function:
             return ChatMessage(text="No data is available for the selected time range")
 
         chart = self._convert_genesis_sensor_data_to_plotly(data)
-        chart.show()
+        # chart.show()
 
         message = dict()
         message["custom"] = {}
@@ -433,7 +423,7 @@ class Function:
             chart.layout.title.text,
             pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
             pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-            agg_interval.value,
+            agg_interval.value if isinstance(agg_interval, AggregationInterval) else str(agg_interval),
         )
 
         try:
@@ -805,7 +795,7 @@ class Function:
                     symbol="circle",
                     size=8,
                     color=df["state"]
-                    .map(lambda s: s.lower())
+                    .map(lambda s: s.upper())
                     .map(_state_to_marker_color),
                     opacity=0.9,
                 ),

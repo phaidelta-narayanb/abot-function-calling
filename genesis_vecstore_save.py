@@ -21,7 +21,6 @@ def _patch_langchain():
 _patch_langchain()
 
 
-import enum
 import itertools
 import time
 from typing import List, Optional, Union
@@ -33,6 +32,7 @@ from pydantic import BaseModel, Extra, Field
 from pydantic_yaml import to_yaml_str
 
 from config import APISettings
+from genesis_models import GenesisItemState
 from vectorstore.genesis_pg import genesisdb
 
 _settings = APISettings()
@@ -63,14 +63,6 @@ class MakeDocsMixin:
                 },
             )
         ]
-
-
-class GenesisItemState(str, enum.Enum):
-    NORMAL = "NORMAL"
-    OUT_OF_RANGE = "OUT_OF_RANGE"
-    INACTIVE = "INACTIVE"
-    CRITICAL_ACTIVE = "CRITICAL_ACTIVE"
-    RESOLVED = "RESOLVED"
 
 
 class GenesisLocationBase(BaseModel, extra=Extra.ignore):

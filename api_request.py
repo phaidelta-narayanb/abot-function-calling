@@ -4,8 +4,12 @@ import os
 import re
 import io
 
+from api_cache import REQUESTS_CACHE
+from config import APISettings
+
 from enum import Enum
 
+from requests_cache import CachedSession
 import pandas as pd
 from datetime import datetime
 import json
@@ -25,6 +29,9 @@ load_dotenv()
 LOGGER = logging.getLogger(__name__)
 
 
+_api_settings = APISettings()
+
+
 DOWNLOAD_CHUNK_SIZE = 0x1000
 """Bytes chunk size used to download content"""
 
@@ -40,6 +47,12 @@ CACHE_URL = os.getenv("CACHE_URL")
 STATAPI_URL = os.getenv("STATAPI_URL")
 
 GENESIS_HEADER = {"Authorization": os.getenv("GENESIS_AUTH_TOKEN")}
+
+
+cached_session = CachedSession(
+    backend=REQUESTS_CACHE,
+    expire_after=_api_settings.requests_cache_expiry
+)
 
 
 class StatusError(Exception):
@@ -185,7 +198,7 @@ def genesis_endpoint_path(api: str, format_kwargs={}, **params) -> str:
 def get_genesis_response(api, params=None):
     try:
         url = GENESIS_URL + api
-        response = requests.get(url, headers=GENESIS_HEADER, params=params)
+        response = cached_session.get(url, headers=GENESIS_HEADER, params=params)
         if response.status_code == 200:
             data = response.json()
             return data
@@ -211,7 +224,7 @@ def get_filename_from_cd(cd):
 
 def create_download_cache_from_url(fetch_url: str, params=None):
     LOGGER.info('Performing download request of file at "%s"', fetch_url)
-    download_response: requests.Response = requests.get(
+    download_response: requests.Response = cached_session.get(
         fetch_url,
         headers=GENESIS_HEADER,
         params=params,
