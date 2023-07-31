@@ -20,7 +20,9 @@ import plotly.graph_objects as pgo
 from enum import Enum
 
 from langchain.schema import Document
-
+from langchain.llms import OpenAI
+from langchain.prompts import PromptTemplate
+from langchain.chains import LLMChain
 
 LOGGER = logging.getLogger(__name__)
 
@@ -53,6 +55,26 @@ GENESIS_QUERY_PREFIX = "/genesis/query"
 
 def enum_list(enum_cls: Type[Enum]):
     return list(map(lambda c: c.value, enum_cls))
+
+def get_sensor_type(query):
+    llm = OpenAI(temperature=0.9)
+    prompt = PromptTemplate(
+    input_variables=["sensor_query"],
+    template = """You are a sensor type extractor bot.
+    select most relatable sensor type from : ['Temperature', 'RH', 'Fire','EM','Material','Solar','Man','DG','Emergency','Water tank']
+    eg: 
+        -"Vesda" : Fire
+        -"Humidity" : RH
+        -"verna B1 cipla Temperature" : Temperature
+        -"verna B1 Ground floor humidity" : RH
+
+    Question: {sensor_query}
+    AI: """
+
+    )
+    chain = LLMChain(llm=llm, prompt=prompt)
+    return chain.run(query)
+
 
 
 class AggregationInterval(str, Enum):
@@ -375,9 +397,11 @@ class Function:
             doc_query, k=search_k, filter=filters
         )
         LOGGER.debug(f"Got docs: {docs_and_scores}\n====")
+        LOGGER.info(f"Got {len(docs_and_scores)} docs ")
         for doc, score in filter(lambda x: x[1] <= max_distance, docs_and_scores):
             docs.append(doc)
             distances.append(score)
+        LOGGER.info(f"Got {len(docs)} docs after filter")
         LOGGER.debug(f"Docs filtered: {docs}\n====")
         return docs, distances
 
@@ -883,13 +907,19 @@ class Function:
             max_distance=0.85,
             type="genesis/sensor",  # Find only sensors
         )
+        sensor_type = get_sensor_type(sensor_query).strip()
+        LOGGER.info(f"Recived sensor type as : {sensor_type}")
+
         if len(match_docs) == 0:
             LOGGER.error(f"Sensor for query '{sensor_query}' not found")
             raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
+        LOGGER.info(f"Found {len(match_docs)} No. of sensor_info {match_docs[0]}")
         if single_result:
+            LOGGER.info(f"Found sensor_info {match_docs[0]}")
             return self._decode_document(match_docs[0])
         else:
-            return [self._decode_document(doc) for doc in match_docs]
+            LOGGER.info(f"Found {len(match_docs)} No. of sensor_info ")
+            return [self._decode_document(doc) for doc in match_docs if sensor_type in self._decode_document(doc)['sensor_subtype']]
 
     def get_warehouse_id(self, warehouse_query: str):
         """Returns only the warehouse(location) id"""
