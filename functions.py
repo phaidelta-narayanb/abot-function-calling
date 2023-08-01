@@ -691,7 +691,7 @@ class Function:
                     "health_state": sensor_health,
                 }
             )
-            LOGGER.debug("Got sensor %d info", sensor_id)
+            LOGGER.debug("Got sensor if %d info (unit %d)", sensor_id, sensor["sensor_unit_at"]["unit_id"])
         return responses
 
     def get_sensor_id(self, sensor_query: str, return_name: bool = False):
