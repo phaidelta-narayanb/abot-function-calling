@@ -473,7 +473,7 @@ class Function:
         _report_download_endpoint = genesis_endpoint_path(
             "/report/metric/{sensor_id}/{file_format}",
             format_kwargs={**sensor_id_dict, "file_format": file_format},
-            params=para,
+            **para,
         )
 
         cache_url = create_download_cache_from_url(_report_download_endpoint)
