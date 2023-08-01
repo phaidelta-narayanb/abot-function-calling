@@ -224,7 +224,7 @@ def get_filename_from_cd(cd):
 
 def create_download_cache_from_url(fetch_url: str, params=None):
     LOGGER.info('Performing download request of file at "%s"', fetch_url)
-    download_response: requests.Response = cached_session.get(
+    download_response: requests.Response = requests.get(
         fetch_url,
         headers=GENESIS_HEADER,
         params=params,
