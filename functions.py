@@ -988,7 +988,7 @@ class Function:
                 health_state=sensor["health_state"],
             )
             for sensor in sensor_list
-            if (health_state is None) or (sensor["health_state"] == health_state)
+            if (health_state is None) or (sensor["health_state"] == health_state.value)
         ]
         LOGGER.info(f"Filtered all sensor with sensor_health : {health_state}")
 
