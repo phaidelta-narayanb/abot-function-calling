@@ -421,8 +421,10 @@ class Function:
 
         message["text"] = "Report: %s [%s till %s, %s interval]" % (
             chart.layout.title.text,
-            pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-            pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+            time_from,
+            time_to,
+            # pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
+            # pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
             agg_interval.value if isinstance(agg_interval, AggregationInterval) else str(agg_interval),
         )
 
@@ -746,6 +748,7 @@ class Function:
 
     def _sensor_data_to_df(self, dataset: List[Dict]) -> pd.DataFrame:
         df = pd.DataFrame(dataset)
+        df.to_csv("/var/cache/abot/temp.csv")
         df["x"] = pd.to_datetime(df["x"], format="mixed").dt.tz_convert(
             tz="Asia/Kolkata"
         )
