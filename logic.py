@@ -8,7 +8,6 @@ from typing import Dict, Any, Optional, List, Union, Callable
 
 from pydantic import ValidationError
 
-from langchain.chat_models.openai import ChatOpenAI
 from langchain.memory import ConversationBufferWindowMemory
 from langchain.chains import ConversationChain
 from langchain.prompts import (
@@ -26,6 +25,7 @@ from langchain.schema.messages import (
 from langchain.callbacks.manager import CallbackManagerForChainRun
 
 
+import ai_llms
 from functions import Function, genesis
 from var_storage import Storage
 from api_request import ChatMessage
@@ -58,11 +58,12 @@ available_functions = {
     "get_summary_of_data": functions.get_summary_of_data,
     "get_sensor_status": functions.get_sensor_status,
     "get_unit_status": functions.get_unit_status,
-    "get_units_summary": functions.get_units_summary,
+    "list_units_summary": functions.list_units_summary,
     "get_warehouse_summary": functions.get_warehouse_summary,
     "list_of_warehouses": functions.list_of_warehouses,
     # "get_sensor_list": functions.get_sensor_list,
     "get_sensor_list_filtered_by_health_status": functions.get_sensor_list_filtered_by_health_status,
+    "list_units_filter_by_status": functions.list_units_filter_by_status
 }
 
 
@@ -313,9 +314,7 @@ _conv_memory = ConversationBufferWindowMemory(
 # Declare chain
 
 chain = FunctionCallChain(
-    llm=ChatOpenAI(
-        model="gpt-3.5-turbo-0613",
-    ),
+    llm=ai_llms.chat_llm,
     memory=_conv_memory,
     prompt=PROMPT_FORMAT,
     llm_kwargs=dict(functions=genesis, function_call="auto"),

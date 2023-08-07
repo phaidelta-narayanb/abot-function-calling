@@ -232,12 +232,26 @@ genesis = [
     #     },
     # },
     {
-        "name": "get_units_summary",
-        "description": "Use for getting units summary or unit list of a warehouse (eg. Verna warehouse unit status, how is the x warehouse faring?). `value` is count of sensor out of range. Use for individual unit status, count also. Prioritize out_of_range units to top.",
+        "name": "list_units_summary",
+        "description": "Use to get units summary of a warehouse without status filter (eg. Verna warehouse unit status, how is the x warehouse faring?). `value` is count of sensor out of range. Prioritize out_of_range units to top.",
         "parameters": {
             "type": "object",
             "properties": {"warehouse_query": {"type": "string"}},
             "required": ["warehouse_query"],
+        },
+    },
+    {
+        "name": "list_units_filter_by_status",
+        "description": "Use to get list of units at given warehouse filtered by status (normal, inactive, out of range, etc.)",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "warehouse_query": {"type": "string"},
+                "health_state": {
+                    "type": "string",
+                    "enum": enum_list(GenesisItemState),
+                },
+            },
         },
     },
     {
@@ -250,7 +264,7 @@ genesis = [
     },
     {
         "name": "get_warehouse_summary",
-        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `get_units_summary`. Show unit's alias in parenthesis whenever present.",
+        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `list_units_summary`. Show unit's alias in parenthesis whenever present.",
         "parameters": {
             "type": "object",
             "properties": {"warehouse_query": {"type": "string"}},
@@ -515,7 +529,7 @@ class Function:
         doc_content = api_call.decode_document(match_docs[0])
         return doc_content  # NOTE: This data ISN'T from LIVE DB!
 
-    def get_units_summary(self, warehouse_query: str):
+    def list_units_summary(self, warehouse_query: str):
         warehouse_id_dict = api_call.get_warehouse_id(warehouse_query)
         response = api_call.genesis_warehouse_units_and_sensors(
             warehouse_id_dict["warehouse_id"]
@@ -707,5 +721,13 @@ class Function:
             return ChatMessage(text=output)
         return ChatMessage(text="No sensors found")
 
-    def list_of_warehouses(self):
+    def list_of_warehouses(self) -> List:
         return ["Verna"]  # TODO: Replace stub
+
+    def list_units_filter_by_status(
+        self, warehouse_query: str, health_state: Optional[GenesisItemState] = None
+    ) -> ChatMessage:
+        LOGGER.info(
+            f"Getting unit list at warehouse '{warehouse_query}' with health {health_state}"
+        )
+        return ChatMessage(text="No units present with the given health")
