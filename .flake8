@@ -17,3 +17,4 @@ per-file-ignores = __init__.py:F401,F403
                    functions.py:E501,W291
                    logic.py:E501
                    genesis_vecstore_save.py:E402,E203,E501
+                   utils.py:E501
