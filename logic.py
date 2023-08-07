@@ -57,8 +57,6 @@ available_functions = {
     "download_report_as_format": functions.download_report_as_format,
     "get_summary_of_data": functions.get_summary_of_data,
     "get_sensor_status": functions.get_sensor_status,
-    "get_sensor_id": functions.get_sensor_id,
-    "get_unit_id": functions.get_unit_id,
     "get_unit_status": functions.get_unit_status,
     "get_units_summary": functions.get_units_summary,
     "get_warehouse_summary": functions.get_warehouse_summary,

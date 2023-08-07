@@ -7,20 +7,17 @@ from typing import Dict, List, Optional, Type, Union
 
 import pandas as pd
 import plotly.graph_objects as pgo
-import yaml
 from langchain.chains import LLMChain
 from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
-from langchain.schema import Document
 
 import api_call
+from api_call import AggregationMethod, NotFoundError
 from api_request import (
-    AggregationMethod,  # get_statapi_outlier_response,
     ChatButton,
     ChatMessage,
     create_download_cache_from_url,
     genesis_endpoint_path,
-    get_statapi_aggregation_response,
 )
 from genesis_models import AggregationInterval, GenesisItemState
 
@@ -217,24 +214,6 @@ genesis = [
             "required": ["unit_query"],
         },
     },
-    {
-        "name": "get_sensor_id",
-        "description": "Use to get the sensor_id from user's query (eg: Temperature sensor id at unit x)",
-        "parameters": {
-            "type": "object",
-            "properties": {"sensor_query": {"type": "string"}},
-            "required": ["sensor_query"],
-        },
-    },
-    {
-        "name": "get_unit_id",
-        "description": "Use to get the unit_id from user's query about a unit (eg: unit x id, b1 cipla id, id of unit b2 ff a)",
-        "parameters": {
-            "type": "object",
-            "properties": {"unit_query": {"type": "string"}},
-            "required": ["unit_query"],
-        },
-    },
     # {
     #     "name": "get_sensor_list",
     #     "description": "Use to get list of sensor information. It returns list of all sensor information, can be used to get status of sensors in a unit or warehouse also.",
@@ -308,12 +287,6 @@ genesis = [
 ]
 
 
-class NotFoundError(Exception):
-    def __init__(self, *args, details=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.details = details
-
-
 def _get_nested_or_none(self, obj, *keys):
     output = obj
     try:
@@ -349,35 +322,6 @@ class Function:
             "Count of units in a warehouse that are normal/out",
             "Count of sensors in a warehouse/unit/overall that are normal/out",
         ]
-
-    @staticmethod
-    def _find_documents(
-        doc_query: str, search_k: int = 1, max_distance=0.90, **filters
-    ) -> List[Document]:
-        """
-        Parameters:
-        :doc_query - Query to use to search
-        :search_k - How many results to return. Default is a list of 1 item max.
-        :max_distance - How close the dis needs to be to accept. If the distance is larger, then it is rejected.
-        """
-        docs = []
-        distances = []
-
-        # Lazy import
-        from vectorstore.genesis_pg import genesisdb
-
-        LOGGER.info('Document query: "%s"' % doc_query)
-        docs_and_scores = genesisdb.similarity_search_with_score(
-            doc_query, k=search_k, filter=filters
-        )
-        LOGGER.debug(f"Got docs: {docs_and_scores}\n====")
-        LOGGER.info(f"Got {len(docs_and_scores)} docs ")
-        for doc, score in filter(lambda x: x[1] <= max_distance, docs_and_scores):
-            docs.append(doc)
-            distances.append(score)
-        LOGGER.info(f"Got {len(docs)} docs after filter")
-        LOGGER.debug(f"Docs filtered: {docs}\n====")
-        return docs, distances
 
     def get_sensor_report_chart(
         self,
@@ -449,7 +393,7 @@ class Function:
         if isinstance(agg_interval, str):
             agg_interval = AggregationInterval(agg_interval)
 
-        sensor_id_dict = self.get_sensor_id(sensor_query)
+        sensor_id_dict = api_call.get_sensor_id(sensor_query)
         para = {
             "start_time": time_from,
             "end_time": time_to,
@@ -516,7 +460,7 @@ class Function:
         data = sensor_data["dataset"]
         df = self._sensor_data_to_df(data)
 
-        return get_statapi_aggregation_response(df, methods, "x", "x", "y")
+        return api_call.statapi_aggregation_response(df, methods, "x", "x", "y")
 
         # df = pd.DataFrame.from_dict(data)
         # df = df[["x", "y", "state"]]
@@ -570,7 +514,7 @@ class Function:
         return responses
 
     def get_unit_status(self, unit_query: str):
-        match_docs, distances = self._find_documents(
+        match_docs, distances = api_call.find_documents(
             unit_query,
             max_distance=0.7,
             type="genesis/warehouse/unit",  # Find only units
@@ -578,11 +522,11 @@ class Function:
         if len(match_docs) == 0:
             LOGGER.error(f"Unit for query '{unit_query}' not found")
             raise NotFoundError(f"Unit for query '{unit_query}' not found")
-        doc_content = self._decode_document(match_docs[0])
+        doc_content = api_call.decode_document(match_docs[0])
         return doc_content  # NOTE: This data ISN'T from LIVE DB!
 
     def get_units_summary(self, warehouse_query: str):
-        warehouse_id_dict = self.get_warehouse_id(warehouse_query)
+        warehouse_id_dict = api_call.get_warehouse_id(warehouse_query)
         response = api_call.genesis_warehouse_units_and_sensors(
             warehouse_id_dict["warehouse_id"]
         )
@@ -618,7 +562,7 @@ class Function:
 
     def get_warehouse_summary(self, warehouse_query: str):
         """Information about the warehouse (attendance, power, etc.)"""
-        warehouse_id_dict = self.get_warehouse_id(warehouse_query)
+        warehouse_id_dict = api_call.get_warehouse_id(warehouse_query)
         LOGGER.info(
             f"Fetching warehouse level summary for warehouse id : {warehouse_id_dict['warehouse_id']}"
         )
@@ -641,7 +585,7 @@ class Function:
                     # Warehouse-level
                     filter_unit_id = {"unit_id": 10}  # TODO: This is hardcoded now
                 else:
-                    filter_unit_id = self.get_unit_id(unit_filter)
+                    filter_unit_id = api_call.get_unit_id(unit_filter)
 
         LOGGER.info("Unit filter: %s", str(filter_unit_id))
 
@@ -687,35 +631,6 @@ class Function:
             )
         return responses
 
-    def get_sensor_id(self, sensor_query: str, return_name: bool = False):
-        """Returns only the sensor id"""
-        match_docs, distances = self._find_documents(
-            sensor_query, type="genesis/sensor"  # Find only sensors
-        )
-        if len(match_docs) == 0:
-            LOGGER.error(f"Sensor for query '{sensor_query}' not found")
-            raise NotFoundError(f"Sensor for query '{sensor_query}' not found")
-        doc_content = self._decode_document(match_docs[0])
-        response = {"sensor_id": doc_content["sensor_id"]}
-        LOGGER.info(f"sensor_id found as {doc_content['sensor_id']}")
-        if return_name:
-            response["sensor_name"] = doc_content["sensor_given_name"]
-        return response
-
-    def get_unit_id(self, unit_query: str):
-        """Returns only the unit id"""
-        match_docs, distances = self._find_documents(
-            unit_query,
-            max_distance=0.7,
-            type="genesis/warehouse/unit",  # Find only units
-        )
-        if len(match_docs) == 0:
-            LOGGER.error(f"Unit for query '{unit_query}' not found")
-            raise NotFoundError(f"Unit for query '{unit_query}' not found")
-        doc_content = self._decode_document(match_docs[0])
-        LOGGER.info(f"Unit ID found as : {doc_content['unit_id']}")
-        return {"unit_id": doc_content["unit_id"]}
-
     def _get_sensor_data(
         self,
         sensor_query: str,
@@ -726,7 +641,7 @@ class Function:
         if isinstance(agg_interval, str):
             agg_interval = AggregationInterval(agg_interval)
 
-        sensor_id_dict = self.get_sensor_id(sensor_query)
+        sensor_id_dict = api_call.get_sensor_id(sensor_query)
         return api_call.genesis_sensor_data_history(
             sensor_id_dict["sensor_id"], time_from, time_to, agg_interval
         )
@@ -880,7 +795,7 @@ class Function:
         else:
             sensor_type = get_sensor_type(sensor_query).strip()
 
-        match_docs, distances = self._find_documents(
+        match_docs, distances = api_call.find_documents(
             sensor_query,
             search_k=1
             if single_result
@@ -896,41 +811,20 @@ class Function:
         LOGGER.info(f"Found {len(match_docs)} No. of sensor_info {match_docs[0]}")
         if single_result:
             LOGGER.info(f"Found sensor_info {match_docs[0]}")
-            return self._decode_document(match_docs[0])
+            return api_call.decode_document(match_docs[0])
         elif sensor_type is None:
-            return [self._decode_document(doc) for doc in match_docs]
+            return [api_call.decode_document(doc) for doc in match_docs]
         else:
             LOGGER.info(f"Found {len(match_docs)} No. of sensor_info ")
             return [
-                self._decode_document(doc)
+                api_call.decode_document(doc)
                 for doc in match_docs
-                if sensor_type in self._decode_document(doc)["sensor_subtype"]
+                if sensor_type in api_call.decode_document(doc)["sensor_subtype"]
             ]
-
-    def get_warehouse_id(self, warehouse_query: str):
-        """Returns only the warehouse(location) id"""
-        match_docs, distances = self._find_documents(
-            warehouse_query, type="genesis/warehouse"  # Find only warehouses
-        )
-        if len(match_docs) == 0:
-            LOGGER.error(f"Warehouse for query '{warehouse_query}' not found")
-            raise NotFoundError(f"Warehouse for query '{warehouse_query}' not found")
-        doc_content = self._decode_document(match_docs[0])
-        LOGGER.info(f"Warehouse_id found to be : {doc_content['location_id']}")
-        return {"warehouse_id": doc_content["location_id"]}
 
     def encode_image_uri(self, data: bytes, format="image/png") -> str:
         img_base64 = base64.b64encode(data).decode()
         return "data:%s;base64,%s" % (format, img_base64)
-
-    def _decode_document(self, doc: Document) -> Union[str, dict]:
-        c_type = doc.metadata.get("content_type")
-        if c_type == "yaml":
-            return yaml.safe_load(doc.page_content)
-        elif c_type == "json":
-            return json.loads(doc.page_content)
-
-        return doc.page_content
 
     def get_sensor_list_filtered_by_health_status(
         self,
