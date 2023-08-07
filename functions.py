@@ -4,6 +4,8 @@ from enum import Enum
 from operator import itemgetter
 from typing import List, Optional, Type, Union
 
+from pydantic import validate_arguments
+
 import pandas as pd
 from langchain.chains import LLMChain
 from langchain.prompts import PromptTemplate
@@ -263,7 +265,7 @@ genesis = [
     },
     {
         "name": "get_warehouse_summary",
-        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Can combine with `list_units_summary`. Show unit's alias in parenthesis whenever present.",
+        "description": "Use to get summary for a warehouse (aka landing page stats) (eg: Verna, Kudal, etc.) status such as attendance, emergencies, power and metrics out_of_range information. Show unit's alias in parenthesis whenever present.",
         "parameters": {
             "type": "object",
             "properties": {"warehouse_query": {"type": "string"}},
@@ -328,6 +330,7 @@ class Function:
             "Count of sensors in a warehouse/unit/overall that are normal/out",
         ]
 
+    @validate_arguments
     def get_sensor_report_chart(
         self,
         sensor_query: str,
@@ -387,6 +390,7 @@ class Function:
 
         return ChatMessage.parse_obj(message)
 
+    @validate_arguments
     def download_report_as_format(
         self,
         sensor_query: str,
@@ -395,9 +399,6 @@ class Function:
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
         file_format: str = "pdf",
     ):
-        if isinstance(agg_interval, str):
-            agg_interval = AggregationInterval(agg_interval)
-
         sensor_id_dict = api_call.get_sensor_id(sensor_query)
         para = {
             "start_time": time_from,
@@ -429,20 +430,16 @@ class Function:
             attachment=cache_url.get("url", _report_download_endpoint),
         )
 
+    @validate_arguments
     def get_summary_of_data(
         self,
         sensor_query: str,
-        methods: Union[str, List[str]],
+        methods: Union[AggregationMethod, List[AggregationMethod]],
         time_from: str = None,
         time_to: str = None,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
     ):
-        if isinstance(agg_interval, str):
-            agg_interval = AggregationInterval(agg_interval)
-
-        if isinstance(methods, list):
-            methods = list(map(AggregationMethod, methods))
-        else:
+        if not isinstance(methods, list):
             methods = [AggregationMethod(methods)]
 
         sensor_data = self._get_sensor_data(
@@ -456,29 +453,10 @@ class Function:
             LOGGER.warning("No data is available for the selected time range")
             return ChatMessage(text="No data is available for the selected time range")
 
-        # response = api_request.get_genesis_response(api=f"/api/history/{sensor_id_dict['sensor_id']}",params=para)
-        # if isinstance(methods, str):
-        #     methods = [methods]
-
         data = sensor_data["dataset"]
         df = utils.sensor_data_to_df(data)
 
         return api_call.statapi_aggregation_response(df, methods, "x", "x", "y")
-
-        # df = pd.DataFrame.from_dict(data)
-        # df = df[["x", "y", "state"]]
-        # df = df.rename(columns={"x": "timestamp", "y": "value", "state": "status"})
-
-        # function = {
-        #     "Max": df["value"].max(),
-        #     "Min": df["value"].min(),
-        #     "Average": df["value"].mean(),
-        # }
-        # result = {}
-
-        # for method in methods:
-        #     result[method] = function[method]
-        # return result
 
     def get_sensor_status(self, sensor_query: str):
         responses = []
@@ -572,14 +550,19 @@ class Function:
         response = api_call.genesis_warehouse_summary(warehouse_id_dict["warehouse_id"])
         return response
 
+    @validate_arguments
     def get_sensor_list(
         self,
-        sensor_query: str,
+        sensor_query: str = "*",
         unit_filter: Optional[str] = None,
         is_warehouse_level: Optional[bool] = None,
-    ):
+    ) -> List:
         responses = []
-        LOGGER.info("Fetching list of all sensors")
+        LOGGER.info(
+            "Fetching list of all sensors (warehouse-level: %s, unit: %s)",
+            is_warehouse_level,
+            unit_filter,
+        )
         filter_unit_id = None
 
         if unit_filter is not None and len(unit_filter) > 0:
@@ -595,21 +578,7 @@ class Function:
         for sensor in self.get_sensor_info(
             sensor_query=sensor_query, single_result=False, max_results=999
         ):
-            (
-                sensor_id,
-                sensor_name,
-                sensor_measure_unit,
-                sensor_value,
-                sensor_health,
-            ) = itemgetter(
-                "sensor_id",
-                "sensor_given_name",
-                "sensor_measure_unit",
-                "sensor_value",
-                "sensor_health_state",
-            )(
-                sensor
-            )
+            sensor_id = sensor["sensor_id"]
 
             if sensor_id is None:
                 sensor_id = -1
@@ -618,15 +587,8 @@ class Function:
                 if sensor["sensor_unit_at"]["unit_id"] != filter_unit_id["unit_id"]:
                     continue
 
-            responses.append(
-                {
-                    "sensor_id": sensor_id,
-                    "sensor_name": sensor_name,
-                    "measure_unit": sensor_measure_unit,
-                    "last_value": sensor_value,
-                    "health_state": sensor_health,
-                }
-            )
+            responses.append(sensor)
+
             LOGGER.debug(
                 "Got sensor id %d (unit %d)",
                 sensor_id,
@@ -687,6 +649,23 @@ class Function:
                 if sensor_type in api_call.decode_document(doc)["sensor_subtype"]
             ]
 
+    @validate_arguments
+    def list_sensors_at_warehouse_level(
+        self,
+        warehouse_query: str,
+        health_state: Optional[GenesisItemState] = None,
+    ):
+        LOGGER.info(
+            "List sensors at warehouse level (%s) for health %s",
+            warehouse_query,
+            health_state,
+        )
+        sensor_list = self.get_sensor_list("*", is_warehouse_level=True)
+        sensor_list
+        # TODO: Complete method stub
+        return ChatMessage(text="No sensors present")
+
+    @validate_arguments
     def get_sensor_list_filtered_by_health_status(
         self,
         sensor_query: str,
@@ -706,8 +685,8 @@ class Function:
         all_filtered_sensors = [
             "- {sensor_name} - {sensor_value} ({health_state})".format(
                 sensor_name=sensor["sensor_name"],
-                sensor_value=sensor["last_value"],
-                health_state=sensor["health_state"],
+                sensor_value=sensor["sensor_value"],
+                health_state=sensor["sensor_health"],
             )
             for sensor in sensor_list
             if (health_state is None) or (sensor["health_state"] == health_state.value)
@@ -723,6 +702,7 @@ class Function:
     def list_of_warehouses(self) -> List:
         return ["Verna"]  # TODO: Replace stub
 
+    @validate_arguments
     def list_units_filter_by_status(
         self, warehouse_query: str, health_state: Optional[GenesisItemState] = None
     ) -> ChatMessage:
