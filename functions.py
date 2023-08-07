@@ -424,8 +424,6 @@ class Function:
             attachment=cache_url.get("url", _report_download_endpoint),
         )
 
-    # TODO: Pass final value only, use python with aggregation api
-
     def get_summary_of_data(
         self,
         sensor_query: str,

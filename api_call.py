@@ -112,7 +112,7 @@ def statapi_outlier_response(
     return response.json()
 
 
-# Vectorstore
+""" Vectorstore """
 
 
 def find_documents(
