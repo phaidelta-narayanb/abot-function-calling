@@ -13,7 +13,7 @@ from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
 from langchain.schema import Document
 
-import api_request
+import api_call
 from api_request import (
     AggregationMethod,  # get_statapi_outlier_response,
     ChatButton,
@@ -253,21 +253,6 @@ genesis = [
     #         "required": ["sensor_query"],
     #     },
     # },
-    # {
-    #     "name": "get_unit_list",
-    #     "description": "Use to get list of unit with location information if nothing is provided pass None.",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {
-    #             "location": UNIT_NAME_PARAM,
-    #             "format": {
-    #                 "type": "string",
-    #                 "enum": ["markdown_list"],
-    #                 "description": "Format of output to generate. markdown_list will give an item every line with identifier, name and alias"
-    #             }
-    #         },
-    #     },
-    # },
     {
         "name": "get_units_summary",
         "description": "Use for getting units summary or unit list of a warehouse (eg. Verna warehouse unit status, how is the x warehouse faring?). `value` is count of sensor out of range. Use for individual unit status, count also. Prioritize out_of_range units to top.",
@@ -425,7 +410,9 @@ class Function:
             time_to,
             # pd.to_datetime(time_from).tz_convert(tz="Asia/Kolkata").strftime("%c"),
             # pd.to_datetime(time_to).tz_convert(tz="Asia/Kolkata").strftime("%c"),
-            agg_interval.value if isinstance(agg_interval, AggregationInterval) else str(agg_interval),
+            agg_interval.value
+            if isinstance(agg_interval, AggregationInterval)
+            else str(agg_interval),
         )
 
         try:
@@ -596,8 +583,8 @@ class Function:
 
     def get_units_summary(self, warehouse_query: str):
         warehouse_id_dict = self.get_warehouse_id(warehouse_query)
-        response = api_request.get_genesis_response(
-            api=f"/metrics/warehouse/{warehouse_id_dict['warehouse_id']}"
+        response = api_call.genesis_warehouse_units_and_sensors(
+            warehouse_id_dict["warehouse_id"]
         )
         response_text_summary = ""
 
@@ -635,9 +622,7 @@ class Function:
         LOGGER.info(
             f"Fetching warehouse level summary for warehouse id : {warehouse_id_dict['warehouse_id']}"
         )
-        response = api_request.get_genesis_response(
-            api=f"/locations/{warehouse_id_dict['warehouse_id']}/summary"
-        )
+        response = api_call.genesis_warehouse_summary(warehouse_id_dict["warehouse_id"])
         return response
 
     def get_sensor_list(
@@ -695,7 +680,11 @@ class Function:
                     "health_state": sensor_health,
                 }
             )
-            LOGGER.debug("Got sensor id %d (unit %d)", sensor_id, sensor["sensor_unit_at"]["unit_id"])
+            LOGGER.debug(
+                "Got sensor id %d (unit %d)",
+                sensor_id,
+                sensor["sensor_unit_at"]["unit_id"],
+            )
         return responses
 
     def get_sensor_id(self, sensor_query: str, return_name: bool = False):
@@ -738,14 +727,8 @@ class Function:
             agg_interval = AggregationInterval(agg_interval)
 
         sensor_id_dict = self.get_sensor_id(sensor_query)
-        para = {
-            "start_time": time_from,
-            "end_time": time_to,
-            "interval": agg_interval,
-        }
-
-        return api_request.get_genesis_response(
-            api=f"/api/history/{sensor_id_dict['sensor_id']}", params=para
+        return api_call.genesis_sensor_data_history(
+            sensor_id_dict["sensor_id"], time_from, time_to, agg_interval
         )
 
     def _sensor_data_to_df(self, dataset: List[Dict]) -> pd.DataFrame:
@@ -935,28 +918,6 @@ class Function:
         doc_content = self._decode_document(match_docs[0])
         LOGGER.info(f"Warehouse_id found to be : {doc_content['location_id']}")
         return {"warehouse_id": doc_content["location_id"]}
-
-    # Unused (for now)
-    def get_unit_list(self, location: str = None, format: str = "markdown_list"):
-        response = api_request.get_api_response(
-            url=GENESIS_QUERY_PREFIX + "/unit/list", params=None
-        )
-        print(response)
-        if isinstance(response, list):
-            if format == "markdown_list":
-                return "\n".join(
-                    "- {unit_name}".format(
-                        # unit_id=unit['unit_id'],
-                        unit_name=unit["unit_urn"],
-                        # unit_alias=unit['unit_alias']
-                    )
-                    for unit in response
-                )
-            LOGGER.error("Unknown format %s" % format)
-            raise Exception("Unknown format %s" % format)
-        else:
-            LOGGER.error("No Unit Found")
-            raise NotFoundError("No Unit found")
 
     def encode_image_uri(self, data: bytes, format="image/png") -> str:
         img_base64 = base64.b64encode(data).decode()

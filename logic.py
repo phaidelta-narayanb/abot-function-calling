@@ -65,7 +65,6 @@ available_functions = {
     "list_of_warehouses": functions.list_of_warehouses,
     # "get_sensor_list": functions.get_sensor_list,
     "get_sensor_list_filtered_by_health_status": functions.get_sensor_list_filtered_by_health_status,
-    # "get_unit_list": functions.get_unit_list
 }
 
 
