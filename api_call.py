@@ -40,7 +40,7 @@ def genesis_warehouse_summary(warehouse_id: int):
 
 
 def genesis_warehouse_units_and_sensors(warehouse_id: int):
-    api_request.get_genesis_response(api=f"/metrics/warehouse/{warehouse_id}")
+    return api_request.get_genesis_response(api=f"/metrics/warehouse/{warehouse_id}")
 
 
 def genesis_sensor_data_history(
