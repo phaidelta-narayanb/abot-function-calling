@@ -14,7 +14,7 @@ state_to_marker_color: Dict[str, str] = {
 }
 
 
-def sensor_data_to_df(self, dataset: List[Dict]) -> pd.DataFrame:
+def sensor_data_to_df(dataset: List[Dict]) -> pd.DataFrame:
     df = pd.DataFrame(dataset)
     # df.to_csv("/var/cache/abot/temp.csv")
     if not df.empty:
