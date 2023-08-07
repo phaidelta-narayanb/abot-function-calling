@@ -1,7 +1,4 @@
-import os
 import logging
-from dotenv import load_dotenv
-import openai
 import json
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List, Union, Callable
@@ -32,10 +29,6 @@ from api_request import ChatMessage
 
 
 LOGGER = logging.getLogger(__name__)
-
-load_dotenv()
-
-openai.api_key = os.getenv("OPENAI_API_KEY")
 
 
 CONTINUE = object()

@@ -6,9 +6,9 @@ from typing import List, Optional, Type, Union
 
 import pandas as pd
 from langchain.chains import LLMChain
-from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
 
+import ai_llms
 import utils
 import api_call
 from api_call import AggregationMethod, NotFoundError
@@ -54,7 +54,6 @@ def enum_list(enum_cls: Type[Enum]):
 
 
 def get_sensor_type(query):
-    llm = OpenAI(temperature=0.9)
     prompt = PromptTemplate(
         input_variables=["sensor_query"],
         template="""You are a sensor type extractor bot.
@@ -68,7 +67,7 @@ def get_sensor_type(query):
     Question: {sensor_query}
     AI: """,
     )
-    chain = LLMChain(llm=llm, prompt=prompt)
+    chain = LLMChain(llm=ai_llms.function_llm, prompt=prompt)
     return chain.run(query)
 
 
