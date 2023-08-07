@@ -273,6 +273,21 @@ genesis = [
         },
     },
     {
+        "name": "list_sensors_at_warehouse_level",
+        "description": "Use to get sensors list by query (unit or warehouse level either) and filtered by status (normal, inactive, out, etc.)",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "warehouse_query": {"type": "string"},
+                "health_state": {
+                    "type": "string",
+                    "enum": enum_list(GenesisItemState),
+                },
+            },
+            "required": ["warehouse_query"],
+        },
+    },
+    {
         "name": "get_sensor_list_filtered_by_health_status",
         "description": "Use to get sensors list by query (unit or warehouse level either) and filtered by status (normal, inactive, out, etc.)",
         "parameters": {
