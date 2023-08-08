@@ -394,13 +394,14 @@ class Function:
     @validate_arguments
     def get_sensor_report_chart(
         self,
-        sensor_query: str,
+        sensor_query: Optional[str],
         time_from: str,
         time_to: str,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
     ) -> ChatMessage:
-        if isinstance(agg_interval, str):
-            agg_interval = AggregationInterval(agg_interval)
+        if sensor_query == '*' or sensor_query is None:
+            LOGGER.info("Rejecting request, sensor name not provided.")
+            return ChatMessage(text="Name of the sensor?")
 
         data = self._get_sensor_data(sensor_query, time_from, time_to, agg_interval)
 
@@ -454,18 +455,23 @@ class Function:
     @validate_arguments
     def download_report_as_format(
         self,
-        sensor_query: str,
+        sensor_query: Optional[str],
         time_from: str,
         time_to: str,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
         file_format: str = "pdf",
     ):
-        sensor_id_dict = api_call.get_sensor_id(sensor_query)
+        if sensor_query == '*' or sensor_query is None:
+            LOGGER.info("Rejecting request, sensor name not provided.")
+            return ChatMessage(text="Name of the sensor?")
+
         para = {
             "start_time": time_from,
             "end_time": time_to,
             "interval": agg_interval,
         }
+
+        sensor_id_dict = api_call.get_sensor_id(sensor_query)
         LOGGER.info(
             f"Fetching report for {sensor_id_dict['sensor_id']} from: {time_from} to {time_to} with interval of {agg_interval}"
         )
@@ -494,8 +500,8 @@ class Function:
     @validate_arguments
     def get_summary_of_data(
         self,
-        sensor_query: str,
-        methods: Union[AggregationMethod, List[AggregationMethod]],
+        sensor_query: Optional[str] = None,
+        methods: Union[AggregationMethod, List[AggregationMethod]] = AggregationMethod.RECENT,
         time_from: str = None,
         time_to: str = None,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
@@ -504,13 +510,17 @@ class Function:
         if not isinstance(methods, list):
             methods = [AggregationMethod(methods)]
 
-        sensor_data = self._get_sensor_data(
-            sensor_query, time_from, time_to, agg_interval
-        )
         LOGGER.info(
             f"fetching {methods} value in data between {time_from} to {time_to} with {agg_interval} interval"
         )
 
+        if sensor_query == '*' or sensor_query is None:
+            LOGGER.info("Rejecting request, sensor name not provided.")
+            return ChatMessage(text="Name of the sensor?")
+
+        sensor_data = self._get_sensor_data(
+            sensor_query, time_from, time_to, agg_interval
+        )
         LOGGER.info("Aggregation parameters: %s", agg_params)
 
         if sensor_data is None or sensor_data.get("dataset") is None:
