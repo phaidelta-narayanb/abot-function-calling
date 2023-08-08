@@ -21,12 +21,14 @@ def _patch_langchain():
 _patch_langchain()
 
 
+import logging
 import itertools
 import time
 from typing import List, Optional, Union
 from api_cache import LiveServerCachedSession, REQUESTS_CACHE
 
 import tqdm
+from tqdm.contrib.logging import logging_redirect_tqdm
 from langchain.schema import Document
 from pydantic import BaseModel, Extra, Field
 from pydantic_yaml import to_yaml_str
@@ -378,7 +380,7 @@ def scrape_all_genesis(sess: LiveServerCachedSession) -> dict:
         raw_responses["warehouses"] = {}  # Warehouse-level stuff
         raw_responses["units"] = {}  # Unit-level stuff
 
-        for loc in tqdm.tqdm(locs, unit="warehouse"):
+        for loc in tqdm.tqdm(locs, unit="warehouse", desc="Get Warehouses"):
             loc_id = loc["id"]
             loc_summary = sess.get(
                 "/locations/{warehouse_id}/summary".format(warehouse_id=loc_id)
@@ -391,7 +393,9 @@ def scrape_all_genesis(sess: LiveServerCachedSession) -> dict:
             raw_responses["warehouses"][loc_id] = warlvl_details
 
             for unit in tqdm.tqdm(
-                raw_responses["warehouses"][loc_id]["wv_unit_summary"], unit="unit"
+                raw_responses["warehouses"][loc_id]["wv_unit_summary"],
+                unit="unit",
+                desc="Get Units",
             ):
                 unit_id = unit["Unit Id"]
                 unit_sensors = sess.get(
@@ -514,6 +518,8 @@ def parse_genesis_apis(responses: dict):
 
 def perform_api_fetch_and_save_vectorstore():
     """Main method to fetch all data from API and save to the vectorstore"""
+    logger = logging.getLogger()
+
     with LiveServerCachedSession(
         base_url=_settings.api_base_url,
         backend=REQUESTS_CACHE,
@@ -528,20 +534,20 @@ def perform_api_fetch_and_save_vectorstore():
         )
 
         start_time = time.time()
-        print("Scraping APIs...")
+        logger.info("Scraping APIs...")
         genesis_data = scrape_all_genesis(sess)
 
-        print("Parsing...")
+        logger.info("Parsing...")
         parsed_data = parse_genesis_apis(genesis_data)
         genesis_twc = Genesis.parse_obj(parsed_data)
         docs_to_save.extend(genesis_twc.to_documents())
 
-        print("Counting...")
+        logger.info("Counting...")
         all_counting = genesis_counting(genesis_twc)
         all_data_counts = DataCounts.parse_obj(all_counting)
         docs_to_save.extend(all_data_counts.to_documents())
 
-        print("Splitting...")
+        logger.info("Splitting...")
         # NOTE: Splitting JSON/YAML like this is a BAD IDEA!
         export_docs: List[
             Document
@@ -549,7 +555,7 @@ def perform_api_fetch_and_save_vectorstore():
 
         # Insert [Upsert] all documents
 
-        print("Inserting...")
+        logger.info("Inserting...")
         insert_time = time.time()
 
         VECTORSTORE.delete_embeddings()
@@ -557,6 +563,7 @@ def perform_api_fetch_and_save_vectorstore():
         for batch in tqdm.tqdm(
             make_batches(export_docs, batch_size=max(8, int(len(export_docs) / 25))),
             unit="doc",
+            desc="Save docs",
         ):
             VECTORSTORE.add_documents(batch)
 
@@ -564,7 +571,7 @@ def perform_api_fetch_and_save_vectorstore():
             VECTORSTORE.persist()
         finish_time = time.time()
 
-        print(
+        logger.info(
             "Took %.2f seconds (%.2fs parsing, %.2fs uploading)"
             % (
                 finish_time - start_time,
@@ -574,5 +581,46 @@ def perform_api_fetch_and_save_vectorstore():
         )
 
 
+def wait_for(duration: float, granularity: int = 0.5):
+    if granularity <= 0:
+        granularity = 0.5
+
+    _delay_len = int(duration / granularity)
+
+    for _ in tqdm.tqdm(range(_delay_len), desc="Sleep"):
+        time.sleep(granularity)
+
+
 if __name__ == "__main__":
-    perform_api_fetch_and_save_vectorstore()
+    import argparse
+
+    logging.basicConfig(level=logging.INFO)
+
+    logger = logging.getLogger()
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "-l",
+        "--loop",
+        action="store",
+        type=int,
+        help="If set, how often to repeat (in seconds) in an infinite loop",
+    )
+
+    args = parser.parse_args()
+
+    if args.loop is None:
+        with logging_redirect_tqdm():
+            perform_api_fetch_and_save_vectorstore()
+    else:
+        try:
+            while True:
+                try:
+                    with logging_redirect_tqdm():
+                        perform_api_fetch_and_save_vectorstore()
+                except Exception:
+                    logger.exception("Loader exception:")
+                with logging_redirect_tqdm():
+                    wait_for(args.loop)
+        except KeyboardInterrupt:
+            logger.info("Safely exiting program...")
