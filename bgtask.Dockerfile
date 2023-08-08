@@ -8,4 +8,4 @@ RUN pip install -q -r requirements.txt
 # Copy all app files to /app folder
 COPY . /app
 
-CMD ["python", "/app/genesis_vecstore_save.py"]
+CMD ["python", "/app/genesis_vecstore_save.py", "-l", "600"]
