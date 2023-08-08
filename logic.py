@@ -23,9 +23,9 @@ from langchain.callbacks.manager import CallbackManagerForChainRun
 
 
 import ai_llms
-from functions import Function, genesis
+from functions import Function, genesis, suggest_buttons
 from var_storage import Storage
-from api_request import ChatMessage
+from api_request import ChatButton, ChatMessage
 
 
 LOGGER = logging.getLogger(__name__)
@@ -42,21 +42,21 @@ CHAT_HISTORY_WINDOW_SIZE = 6
 
 MAX_CHARACTERS_IN_BAD_TEXT = 500
 
-functions = Function()
+function_call = Function()
 
 available_functions = {
-    "capabilities": functions.capabilities,
-    "get_sensor_report_chart": functions.get_sensor_report_chart,
-    "download_report_as_format": functions.download_report_as_format,
-    "get_summary_of_data": functions.get_summary_of_data,
-    "get_sensor_status": functions.get_sensor_status,
-    "get_unit_status": functions.get_unit_status,
-    "list_units_summary": functions.list_units_summary,
-    "get_warehouse_summary": functions.get_warehouse_summary,
-    "list_of_warehouses": functions.list_of_warehouses,
-    "list_sensors_at_warehouse_level": functions.list_sensors_at_warehouse_level,
-    "list_sensors_filtered_by_health_status": functions.list_sensors_filtered_by_health_status,
-    "list_units_filter_by_status": functions.list_units_filter_by_status
+    "capabilities": function_call.capabilities,
+    "get_sensor_report_chart": function_call.get_sensor_report_chart,
+    "download_report_as_format": function_call.download_report_as_format,
+    "get_summary_of_data": function_call.get_summary_of_data,
+    "get_sensor_status": function_call.get_sensor_status,
+    "get_unit_status": function_call.get_unit_status,
+    "list_units_summary": function_call.list_units_summary,
+    "get_warehouse_summary": function_call.get_warehouse_summary,
+    "list_of_warehouses": function_call.list_of_warehouses,
+    "list_sensors_at_warehouse_level": function_call.list_sensors_at_warehouse_level,
+    "list_sensors_filtered_by_health_status": function_call.list_sensors_filtered_by_health_status,
+    "list_units_filter_by_status": function_call.list_units_filter_by_status
 }
 
 
@@ -88,7 +88,7 @@ class FunctionCallChain(ConversationChain):
                 )
 
                 # Parse result and generate an output, or a CONTINUE to go through the loop again
-                parsed_result = self.create_output(llm_result, intermediate_messages)
+                parsed_result = self.create_output(llm_result, intermediate_messages, str(inputs.get(self.input_key)))
 
                 if parsed_result is not CONTINUE:
                     result = parsed_result
@@ -152,7 +152,7 @@ class FunctionCallChain(ConversationChain):
         )
 
     def create_output(
-        self, llm_result: LLMResult, intermediate_messages: List
+        self, llm_result: LLMResult, intermediate_messages: List, original_input: str
     ) -> ChatMessage:
         """Create outputs from response."""
         response_generation: ChatGeneration = llm_result.flatten()[0].generations[0][0]
@@ -236,7 +236,15 @@ class FunctionCallChain(ConversationChain):
             ):
                 # Simple reply from the AI
                 LOGGER.info("GPT direct reply: %s", repr(response_message.content))
-                return ChatMessage(text=response_message.content)
+
+                button_prompt = "User: %s\nAI: %s" % (original_input, response_message.content)
+
+                buttons = suggest_buttons(button_prompt)
+                LOGGER.info("Suggesting buttons: %s", buttons)
+
+                button_objs = list(map(lambda txt: ChatButton(title=txt, payload=txt), buttons))
+
+                return ChatMessage(text=response_message.content, buttons=button_objs)
             return response_message
 
 

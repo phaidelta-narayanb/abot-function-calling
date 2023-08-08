@@ -70,6 +70,34 @@ def get_sensor_type(query):
     return chain.run(query)
 
 
+def suggest_buttons(for_message: str) -> List[ChatButton]:
+    response = ai_llms.function_llm.predict(
+        """Determine which buttons/options to suggest to the user based on the user/AI message pair. Buttons are shown in addition to this message to add a next action to perform in a chatbot application. Output the list of buttons (not more than 3) in the following VALID JSON format:
+```
+buttons:
+["Action 1", "Action 2"]
+```
+Do not include the ```. Action refers to what action can be performed. Examples are (not limited to):
+{options}.
+"try again" is only if the AI had responded that an error had occurred. Think of any other buttons based on the situation. If none are applicable, don't include any buttons.
+
+*Messages*
+{message}
+
+buttons:
+""".format(
+            options="what are your capabilities? get sensor min, get sensor max, get sensor average, get unit status, get warehouse status, out of range unit list, try again, all warehouse units, current value",
+            message=for_message,
+        )
+    )
+
+    try:
+        return json.loads(response)
+    except Exception as e:
+        LOGGER.warning("Failed to generate buttons suggestion:", exc_info=e)
+    return []
+
+
 AGGREGATION_INTERVAL_DESCRIPTION = "Aggregation interval used to aggregate data points for the given interval, not the same as time range (eg. today). Only set if specified, else the default is 15M"
 
 SENSOR_TYPE_PARAM = {
@@ -344,22 +372,24 @@ def _get_nested_or_none(self, obj, *keys):
 
 class Function:
     def capabilities(self, *args, **kwargs):
-        return [
-            "List of warehouses",
-            "Warehouse summary",
-            "Units summary in a warehouse",
-            "Warehouse unit list",
-            "Warehouse sensor status",
-            "Unit-level sensor status",
-            "Sensor data value aggregation [Min, Max, etc.] in given time range",
-            "Sensor data chart/report",
-            "Report download [PDF/XLSX]",
-            "List sensors in warehouse",
-            "List of units that are normal/out",
-            "List of sensors that are normal/out",
-            "Count of units in a warehouse that are normal/out",
-            "Count of sensors in a warehouse/unit/overall that are normal/out",
-        ]
+        return {
+            "genesis_bot_capabilities": [
+                "List of warehouses",
+                "Warehouse summary",
+                "Units summary in a warehouse",
+                "Warehouse unit list",
+                "Warehouse sensor status",
+                "Unit-level sensor status",
+                "Sensor data value aggregation [Min, Max, etc.] in given time range",
+                "Sensor data chart/report",
+                "Report download [PDF/XLSX]",
+                "List sensors in warehouse",
+                "List of units that are normal/out",
+                "List of sensors that are normal/out",
+                "Count of units in a warehouse that are normal/out",
+                "Count of sensors in a warehouse/unit/overall that are normal/out",
+            ]
+        }
 
     @validate_arguments
     def get_sensor_report_chart(
@@ -752,7 +782,7 @@ class Function:
                 "- {sensor_name}: {sensor_value} {measure_unit}".format(
                     sensor_name=sensor["sensor_given_name"],
                     sensor_value=sensor["sensor_value"],
-                    measure_unit=sensor.get('sensor_measure_unit') or ''
+                    measure_unit=sensor.get("sensor_measure_unit") or "",
                 )
                 for sensor in sensor_list
                 if _filter(sensor)
@@ -822,16 +852,23 @@ class Function:
 
     @validate_arguments
     def list_units_filter_by_status(
-        self, warehouse_query: str, health_state: Optional[GenesisItemState] = None
+        self, warehouse_query: str = None, health_state: Optional[GenesisItemState] = None
     ) -> ChatMessage:
         LOGGER.info(
             f"Getting unit list at warehouse '{warehouse_query}' with health {health_state}"
         )
+
+        if warehouse_query == '*' or warehouse_query is None:
+            LOGGER.info("Rejecting request, warehouse name not provided.")
+            return ChatMessage(text="Name of the warehouse?")
+
         warehouse_id_dict = api_call.get_warehouse_id(warehouse_query)
 
         def _filter(unit) -> bool:
-            return unit['unit_location_at']['location_id'] == warehouse_id_dict['warehouse_id'] and (
-                (unit['unit_health_state'] == health_state) if health_state else True
+            return unit["unit_location_at"]["location_id"] == warehouse_id_dict[
+                "warehouse_id"
+            ] and (
+                (unit["unit_health_state"] == health_state) if health_state else True
             )
 
         match_docs, _ = api_call.find_documents(
@@ -852,17 +889,23 @@ class Function:
         return ChatMessage(text=unit_list)
 
     @validate_arguments
-    def count_sensors_in_unit(self, unit_query: str, health_state: Optional[GenesisItemState] = None):
-        return '0'
+    def count_sensors_in_unit(
+        self, unit_query: str, health_state: Optional[GenesisItemState] = None
+    ):
+        return "0"
 
     @validate_arguments
-    def count_sensors_in_warehouse(self, warehouse_query: str, health_state: Optional[GenesisItemState] = None):
-        return '0'
+    def count_sensors_in_warehouse(
+        self, warehouse_query: str, health_state: Optional[GenesisItemState] = None
+    ):
+        return "0"
 
     @validate_arguments
-    def count_units_in_warehouse(self, warehouse_query: str, health_state: Optional[GenesisItemState] = None):
-        return '0'
+    def count_units_in_warehouse(
+        self, warehouse_query: str, health_state: Optional[GenesisItemState] = None
+    ):
+        return "0"
 
     @validate_arguments
     def count_warehouses(self, health_state: Optional[GenesisItemState] = None):
-        return '0'
+        return "0"
