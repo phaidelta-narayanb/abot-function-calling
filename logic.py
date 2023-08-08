@@ -139,14 +139,6 @@ class FunctionCallChain(ConversationChain):
         intermediate_messages: List,
         run_manager: Optional[CallbackManagerForChainRun] = None,
     ):
-        # if user_input.get(self.memory.memory_variables[0]) is not None:
-        #     # Extend with intermediary chat messages
-        #     user_input_without_memory = {**user_input}
-        #     user_input_without_memory.pop(self.memory.memory_variables[0])
-        #     user_input = {
-        #         **user_input_without_memory,
-        #         self.memory.memory_variables[0]: user_input[self.memory.memory_variables[0]] + intermediate_messages
-        #     }
         LOGGER.debug("Execute user message input: %s", str(user_input))
         prompt_text = [
             self.prompt.format_prompt(**user_input)
