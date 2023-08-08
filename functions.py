@@ -2,7 +2,7 @@ import json
 import logging
 from enum import Enum
 from operator import itemgetter
-from typing import List, Optional, Type, Union
+from typing import List, Optional, Type, Union, Dict
 
 from pydantic import validate_arguments
 
@@ -188,6 +188,24 @@ genesis = [
                     "type": "string",
                     "enum": enum_list(AggregationInterval),
                     "description": AGGREGATION_INTERVAL_DESCRIPTION,
+                },
+                "agg_params": {
+                    "type": "object",
+                    "description": "Optional additional parameters to be passed for aggregation",
+                    "properties": {
+                        "quantile_size": {
+                            "type": "number",
+                            "description": "What percentile to use for the percentile/quantile aggregation (0 - 100)",
+                        },
+                        "compliance_bounds": {
+                            "type": "object",
+                            "description": "the lower and upper bound values required by the compliance aggregation",
+                            "properties": {
+                                "lower_target": {"type": "number"},
+                                "upper_target": {"type": "number"},
+                            },
+                        },
+                    },
                 },
             },
             "required": ["sensor_query", "methods", "time_from", "time_to"],
@@ -450,6 +468,7 @@ class Function:
         time_from: str = None,
         time_to: str = None,
         agg_interval: AggregationInterval = AggregationInterval.I_15M,
+        agg_params: dict = {},
     ):
         if not isinstance(methods, list):
             methods = [AggregationMethod(methods)]
@@ -461,6 +480,8 @@ class Function:
             f"fetching {methods} value in data between {time_from} to {time_to} with {agg_interval} interval"
         )
 
+        LOGGER.info("Aggregation parameters: %s", agg_params)
+
         if sensor_data is None or sensor_data.get("dataset") is None:
             LOGGER.warning("No data is available for the selected time range")
             return ChatMessage(text="No data is available for the selected time range")
@@ -468,7 +489,9 @@ class Function:
         data = sensor_data["dataset"]
         df = utils.sensor_data_to_df(data)
 
-        return api_call.statapi_aggregation_response(df, methods, "x", "x", "y")
+        return api_call.statapi_aggregation_response(
+            df, methods, "x", "x", "y", **agg_params
+        )
 
     def get_sensor_status(self, sensor_query: str):
         responses = []
@@ -661,6 +684,18 @@ class Function:
                 if sensor_type in api_call.decode_document(doc)["sensor_subtype"]
             ]
 
+    def _count_sensors_by_state(self, sensor_list) -> Dict[GenesisItemState, int]:
+        counter: Dict[GenesisItemState, int] = {}
+        for item_state in GenesisItemState:
+            counter[item_state] = len(
+                list(
+                    filter(
+                        lambda s: s["sensor_health_state"] == item_state, sensor_list
+                    )
+                )
+            )
+        return counter
+
     @validate_arguments
     def list_sensors_at_warehouse_level(
         self,
@@ -673,9 +708,55 @@ class Function:
             health_state,
         )
         sensor_list = self.get_sensor_list("*", is_warehouse_level=True)
-        sensor_list
-        # TODO: Complete method stub
-        return ChatMessage(text="No sensors present")
+        if health_state is None:
+            # Return summary of sensors only
+            sensors_counts = self._count_sensors_by_state(sensor_list)
+            additional_options_btns = []
+            if sensors_counts.get(GenesisItemState.OUT_OF_RANGE, 0) > 0:
+                additional_options_btns.append(
+                    ChatButton(
+                        title="All out of range sensors",
+                        payload="list warehouse out of range sensors",
+                    )
+                )
+            if sensors_counts.get(GenesisItemState.INACTIVE, 0) > 0:
+                additional_options_btns.append(
+                    ChatButton(
+                        title="All inactive sensors",
+                        payload="list warehouse inactive sensors",
+                    )
+                )
+
+            return ChatMessage(
+                text="There are {num_sensors} sensors present at {warehouse_query}:\n{states_count}".format(
+                    num_sensors=len(sensor_list),
+                    warehouse_query=warehouse_query,
+                    states_count="\n".join(
+                        "- %s: %d sensors" % (item_state.value, count)
+                        for item_state, count in sensors_counts.items()
+                        if count > 0
+                    ),
+                ),
+                buttons=additional_options_btns,
+            )
+
+        if len(sensor_list) == 0:
+            return ChatMessage(text="No sensors present")
+
+        def _filter(sensor) -> bool:
+            return sensor["sensor_health_state"] == health_state
+
+        return ChatMessage(
+            text="\n".join(
+                "- {sensor_name}: {sensor_value} {measure_unit}".format(
+                    sensor_name=sensor["sensor_given_name"],
+                    sensor_value=sensor["sensor_value"],
+                    measure_unit=sensor.get('sensor_measure_unit') or ''
+                )
+                for sensor in sensor_list
+                if _filter(sensor)
+            )
+        )
 
     @validate_arguments
     def list_sensors_filtered_by_health_status(
@@ -698,10 +779,11 @@ class Function:
             "- {sensor_name} - {sensor_value} ({health_state})".format(
                 sensor_name=sensor["sensor_name"],
                 sensor_value=sensor["sensor_value"],
-                health_state=sensor["sensor_health"],
+                health_state=sensor["sensor_health_state"],
             )
             for sensor in sensor_list
-            if (health_state is None) or (sensor["health_state"] == health_state.value)
+            if (health_state is None)
+            or (sensor["sensor_health_state"] == health_state.value)
         ]
         LOGGER.info(f"Filtered all sensor with sensor_health : {health_state}")
 
@@ -712,7 +794,35 @@ class Function:
         return ChatMessage(text="No sensors found")
 
     def list_of_warehouses(self) -> List:
-        return ["Verna"]  # TODO: Replace stub
+        match_docs, _ = api_call.find_documents(
+            "location_id", type="genesis/warehouse", search_k=None
+        )
+        all_warehouses = list(map(api_call.decode_document, match_docs))
+        wh_list = "\n".join(
+            "- {location_alias} ({location_state})".format(
+                location_alias=warehouse["location_alias"],
+                location_state=warehouse["location_health_state"],
+            )
+            for warehouse in all_warehouses
+        )
+
+        buttons = []
+        buttons.extend(
+            ChatButton(
+                title="%s status" % wh["location_alias"],
+                payload="%s status" % wh["location_alias"],
+            )
+            for wh in all_warehouses
+        )
+        buttons.extend(
+            ChatButton(
+                title="%s power" % wh["location_alias"],
+                payload="%s power" % wh["location_alias"],
+            )
+            for wh in all_warehouses
+        )
+
+        return ChatMessage(text=wh_list, buttons=buttons)
 
     @validate_arguments
     def list_units_filter_by_status(
