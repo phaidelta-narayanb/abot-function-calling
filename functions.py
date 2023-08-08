@@ -47,9 +47,6 @@ Any other form will be converted to json and sent to OpenAI and repeat.
 MAX_SENSORS_IN_STATUS = 1
 """How many sensors to give LLM to parse status"""
 
-GENESIS_DATA_PREFIX = "/genesis/data"
-GENESIS_QUERY_PREFIX = "/genesis/query"
-
 
 def enum_list(enum_cls: Type[Enum]):
     return list(map(lambda c: c.value, enum_cls))
@@ -288,7 +285,7 @@ genesis = [
         },
     },
     {
-        "name": "get_sensor_list_filtered_by_health_status",
+        "name": "list_sensors_filtered_by_health_status",
         "description": "Use to get sensors list by query (unit or warehouse level either) and filtered by status (normal, inactive, out, etc.)",
         "parameters": {
             "type": "object",
@@ -681,7 +678,7 @@ class Function:
         return ChatMessage(text="No sensors present")
 
     @validate_arguments
-    def get_sensor_list_filtered_by_health_status(
+    def list_sensors_filtered_by_health_status(
         self,
         sensor_query: str,
         unit_filter: Optional[str] = None,
@@ -724,4 +721,5 @@ class Function:
         LOGGER.info(
             f"Getting unit list at warehouse '{warehouse_query}' with health {health_state}"
         )
+        # TODO: Complete method stub
         return ChatMessage(text="No units present with the given health")

@@ -54,9 +54,8 @@ available_functions = {
     "list_units_summary": functions.list_units_summary,
     "get_warehouse_summary": functions.get_warehouse_summary,
     "list_of_warehouses": functions.list_of_warehouses,
-    # "get_sensor_list": functions.get_sensor_list,
     "list_sensors_at_warehouse_level": functions.list_sensors_at_warehouse_level,
-    "get_sensor_list_filtered_by_health_status": functions.get_sensor_list_filtered_by_health_status,
+    "list_sensors_filtered_by_health_status": functions.list_sensors_filtered_by_health_status,
     "list_units_filter_by_status": functions.list_units_filter_by_status
 }
 
