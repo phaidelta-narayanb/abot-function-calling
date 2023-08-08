@@ -268,6 +268,7 @@ genesis = [
                     "enum": enum_list(GenesisItemState),
                 },
             },
+            "required": ["warehouse_query"],
         },
     },
     {
@@ -770,11 +771,6 @@ class Function:
             sensor_query, unit_filter=unit_filter, is_warehouse_level=is_warehouse_level
         )
 
-        try:
-            health_state = GenesisItemState(health_state)
-        except ValueError:
-            health_state = None
-
         all_filtered_sensors = [
             "- {sensor_name} - {sensor_value} ({health_state})".format(
                 sensor_name=sensor["sensor_name"],
@@ -831,5 +827,42 @@ class Function:
         LOGGER.info(
             f"Getting unit list at warehouse '{warehouse_query}' with health {health_state}"
         )
-        # TODO: Complete method stub
-        return ChatMessage(text="No units present with the given health")
+        warehouse_id_dict = api_call.get_warehouse_id(warehouse_query)
+
+        def _filter(unit) -> bool:
+            return unit['unit_location_at']['location_id'] == warehouse_id_dict['warehouse_id'] and (
+                (unit['unit_health_state'] == health_state) if health_state else True
+            )
+
+        match_docs, _ = api_call.find_documents(
+            "unit_id", type="genesis/warehouse/unit", search_k=None
+        )
+        all_units = list(filter(_filter, map(api_call.decode_document, match_docs)))
+        if len(all_units) == 0:
+            return ChatMessage(text="No units present with the given health")
+
+        unit_list = "\n".join(
+            "- {unit_alias} ({unit_state})".format(
+                unit_alias=unit_obj["unit_alias"],
+                unit_state=unit_obj["unit_health_state"],
+            )
+            for unit_obj in all_units
+        )
+
+        return ChatMessage(text=unit_list)
+
+    @validate_arguments
+    def count_sensors_in_unit(self, unit_query: str, health_state: Optional[GenesisItemState] = None):
+        return '0'
+
+    @validate_arguments
+    def count_sensors_in_warehouse(self, warehouse_query: str, health_state: Optional[GenesisItemState] = None):
+        return '0'
+
+    @validate_arguments
+    def count_units_in_warehouse(self, warehouse_query: str, health_state: Optional[GenesisItemState] = None):
+        return '0'
+
+    @validate_arguments
+    def count_warehouses(self, health_state: Optional[GenesisItemState] = None):
+        return '0'
