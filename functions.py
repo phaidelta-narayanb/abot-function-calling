@@ -79,7 +79,7 @@ buttons:
 ```
 Do not include the ```. Action refers to what action can be performed. Examples are (not limited to):
 {options}.
-"try again" is only if the AI had responded that an error had occurred. Think of any other buttons based on the situation. If none are applicable, don't include any buttons.
+"try again" is only if the AI had responded that an error had occurred like "I apologise" etc. Think of any other buttons based on the situation. If none are applicable, don't include any buttons.
 
 *Messages*
 {message}
