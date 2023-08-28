@@ -411,7 +411,7 @@ class Function:
             )
             return ChatMessage(text="No data is available for the selected time range")
 
-        chart = utils._convert_genesis_sensor_data_to_plotly(data)
+        chart = utils.convert_genesis_sensor_data_to_plotly(data)
         # chart.show()
 
         message = dict()
