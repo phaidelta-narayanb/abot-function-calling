@@ -87,6 +87,8 @@ class FunctionCallChain(ConversationChain):
                     inputs, intermediate_messages, run_manager=run_manager
                 )
 
+                LOGGER.info("Prompt completed - %s", llm_result)
+
                 # Parse result and generate an output, or a CONTINUE to go through the loop again
                 parsed_result = self.create_output(llm_result, intermediate_messages, str(inputs.get(self.input_key)))
 

@@ -1,3 +1,5 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
 openai
 openai-function-call
 python-dotenv
@@ -5,7 +7,7 @@ langchain~=0.0.230
 sentence_transformers
 pgvector
 pandas
-psycopg2
+# psycopg2
 pyyaml
 requests-cache
 plotly

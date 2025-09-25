@@ -1,18 +1,11 @@
-# Run the app in production-ready mode (gunicorn)
+# Run the Abot backend server
+FROM python:3.11-slim
 
-FROM tiangolo/uvicorn-gunicorn-fastapi:python3.11
+WORKDIR /app
+COPY ./requirements.txt ./requirements.deploy.txt ./
+RUN pip install --no-cache-dir --upgrade -r /app/requirements.txt -r ./requirements.deploy.txt
 
-# Define default environment variables
-ENV PORT=8080
-ENV APP_MODULE=langcorn_app:app
-ENV LOG_LEVEL=info
-ENV WEB_CONCURRENCY=2
+COPY . .
 
-# Copy requirements file and install
-COPY ./requirements.txt ./requirements.txt
-COPY ./requirements.deploy.txt ./requirements.deploy.txt
-RUN pip install -q -r requirements.txt -r requirements.deploy.txt
-
-# Copy all app files to /app folder
-COPY . /app
-
+ENTRYPOINT ["uvicorn", "langcorn_app:app"]
+CMD ["--host=0.0.0.0", "--port=8000"]
